@@ -1,0 +1,3 @@
+-keep class com.asomi.djezzy.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
