@@ -2,16 +2,16 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_glass_sheet"
+    android:background="@drawable/bg_sheet_fintech"
     android:layoutDirection="rtl"
     android:orientation="vertical"
     android:paddingStart="20dp"
     android:paddingTop="12dp"
     android:paddingEnd="20dp"
-    android:paddingBottom="26dp">
+    android:paddingBottom="24dp">
 
     <View
-        android:layout_width="46dp"
+        android:layout_width="42dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="16dp"
@@ -21,16 +21,16 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFamily="@font/cairo_extrabold"
-        android:text="إدارة أرقام جيزي المحفوظة"
+        android:text="التبديل بين أرقام جيزي"
         android:textColor="@color/text_primary"
-        android:textSize="19sp" />
+        android:textSize="18sp" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:layout_marginBottom="14dp"
-        android:text="بدّل بين أرقامك بنقرة واحدة بدون إعادة طلب OTP"
+        android:text="اختر رقماً للتفعيل أو احذف الجلسات غير المطلوبة"
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
 
@@ -45,15 +45,29 @@
             android:orientation="vertical" />
     </ScrollView>
 
-    <TextView
+    <LinearLayout
         android:id="@+id/sheetBtnAddAccount"
         android:layout_width="match_parent"
         android:layout_height="50dp"
         android:layout_marginTop="16dp"
-        android:background="@drawable/bg_pill_3d_cyan"
-        android:fontFamily="@font/cairo_extrabold"
+        android:background="@drawable/bg_btn_primary"
         android:gravity="center"
-        android:text="+ إضافة رقم جيزي جديد"
-        android:textColor="@color/white"
-        android:textSize="14sp" />
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="17dp"
+            android:layout_height="17dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="إضافة"
+            android:src="@drawable/ic_plus"
+            android:tint="@color/on_cyan" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/cairo_extrabold"
+            android:text="إضافة رقم جيزي جديد"
+            android:textColor="@color/on_cyan"
+            android:textSize="14sp" />
+    </LinearLayout>
 </LinearLayout>
