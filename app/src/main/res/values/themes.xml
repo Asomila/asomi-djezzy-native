@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AsomiDjezzy" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:statusBarColor">#07070B</item>
+        <item name="android:navigationBarColor">#07070B</item>
+        <item name="android:windowBackground">#07070B</item>
+        <item name="colorPrimary">#8B5CF6</item>
+        <item name="colorSecondary">#EC4899</item>
+    </style>
+</resources>
