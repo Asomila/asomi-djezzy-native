@@ -4,18 +4,21 @@
         <item name="android:windowBackground">@color/bg_deep</item>
         <item name="android:statusBarColor">@color/bg_deep</item>
         <item name="android:navigationBarColor">@color/bg_deep</item>
-        <item name="colorPrimary">@color/neon_purple</item>
-        <item name="colorSecondary">@color/neon_cyan</item>
+        <item name="colorPrimary">@color/accent_cyan</item>
+        <item name="colorOnPrimary">@color/on_cyan</item>
+        <item name="colorSecondary">@color/accent_indigo</item>
+        <item name="colorSurface">@color/bg_surface</item>
         <item name="android:fontFamily">@font/cairo_regular</item>
         <item name="fontFamily">@font/cairo_regular</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:colorEdgeEffect">@color/accent_cyan</item>
     </style>
 
     <style name="Theme.AsomiBottomSheet" parent="Theme.Material3.Dark.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/AsomiBottomSheetModal</item>
         <item name="android:windowIsFloating">false</item>
-        <item name="android:navigationBarColor">@color/bg_deep</item>
+        <item name="android:navigationBarColor">@color/bg_surface</item>
     </style>
 
     <style name="AsomiBottomSheetModal" parent="Widget.Material3.BottomSheet.Modal">
