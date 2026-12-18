@@ -1,811 +1,896 @@
 package com.asomi.djezzy
 
+import android.app.DownloadManager
+import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Bundle
+import android.os.CountDownTimer
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.transition.AutoTransition
+import android.transition.TransitionManager
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import okhttp3.FormBody
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
-import java.text.SimpleDateFormat
-import java.util.Date
+import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
-import java.util.TimeZone
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
+import kotlin.random.Random
 
 class MainActivity : AppCompatActivity() {
 
-    companion object {
-        private const val WORKER_BASE = "https://asomi-djezzy.saiflamine777.workers.dev"
-        private const val DJ_BASE = "https://apim.djezzy.dz/mobile-api"
-        private const val DJ_CLIENT_ID = "87pIExRhxBb3_wGsA5eSEfyATloa"
-        private const val DJ_CLIENT_SECRET = "uf82p68Bgisp8Yg1Uz8Pf6_v1XYa"
-        private const val USER_AGENT = "MobileApp/3.0.7"
-        private const val CONSENT_JSON = "{\"consent-agreement\":[{\"marketing-notifications\":false}],\"is-consent\":true}"
+    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var storage: StorageManager
+    private val djezzyApi = DjezzyApiClient()
+    private val workerApi = WorkerApiClient()
+    private lateinit var island: DynamicIslandController
 
-        private const val PREFS = "asomi_djezzy_prefs"
-        private const val KEY_TOKEN = "token"
-        private const val KEY_PHONE = "phone"
-        private const val KEY_CONFIG = "cached_config"
-        private const val KEY_QUEUE = "pending_logs"
-        private const val KEY_HIST = "local_history"
+    private var currentConfig: AppConfig = AppConfig()
+    private var pendingOtpPhone07: String = ""
+    private var otpResendTimer: CountDownTimer? = null
+    private var canResendOtp: Boolean = true
+    private var isBusy: Boolean = false
+    private var mgmJob: Job? = null
+
+    private val countdownHandler = Handler(Looper.getMainLooper())
+    private val countdownRunnable = object : Runnable {
+        override fun run() {
+            updateCountdownDisplays()
+            countdownHandler.postDelayed(this, 1000L)
+        }
     }
 
-    private val executor = Executors.newCachedThreadPool()
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val jsonMedia = "application/json; charset=utf-8".toMediaType()
-    private lateinit var http: OkHttpClient
+    private lateinit var contentColumn: ViewGroup
+    private lateinit var shimmerContainer: View
+    private lateinit var authContainer: View
+    private lateinit var dashboardContainer: View
+    private lateinit var maintenanceOverlay: View
+    private lateinit var updateBanner: View
+    private lateinit var tvAnnouncement: TextView
 
-    private lateinit var islandDot: View
-    private lateinit var islandText: TextView
-    private lateinit var syncBadge: TextView
-    private lateinit var tabHome: LinearLayout
-    private lateinit var tabHistory: LinearLayout
-    private lateinit var navHome: TextView
-    private lateinit var navHistory: TextView
+    private lateinit var stepPhoneBox: View
+    private lateinit var stepOtpBox: View
+    private lateinit var etPhone: EditText
+    private lateinit var etOtp: EditText
+    private lateinit var tvOtpTarget: TextView
+    private lateinit var btnResendOtp: TextView
+    private lateinit var authSavedAccountsWrap: View
+    private lateinit var authSavedChipsRow: LinearLayout
 
-    private lateinit var txtAppName: TextView
-    private lateinit var txtAnnouncement: TextView
-    private lateinit var txtMaintenance: TextView
-    private lateinit var stepPhone: LinearLayout
-    private lateinit var stepOtp: LinearLayout
-    private lateinit var stepMenu: LinearLayout
-    private lateinit var edtPhone: EditText
-    private lateinit var edtOtp: EditText
-    private lateinit var txtBalance: TextView
-    private lateinit var txtDue: TextView
-    private lateinit var txtMainOffer: TextView
-    private lateinit var txtOffersHeader: TextView
-    private lateinit var offersContainer: LinearLayout
-    private lateinit var historyContainer: LinearLayout
-    private lateinit var txtStatus: TextView
-
-    private var token: String = ""
-    private var phone: String = ""
-    private var currentConfig: JSONObject = defaultConfig()
-    @Volatile
-    private var isSyncing = false
+    private lateinit var accountsSwitcherRow: LinearLayout
+    private lateinit var tvActivePhone: TextView
+    private lateinit var tvBalanceValue: TextView
+    private lateinit var tvDataValidity: TextView
+    private lateinit var tvHeroTitle: TextView
+    private lateinit var tvHeroDesc: TextView
+    private lateinit var tvHeroCountdown: TextView
+    private lateinit var offersListContainer: LinearLayout
+    private lateinit var tvSyncStatus: TextView
+    private lateinit var tvVersionFooter: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        http = buildHttpClient()
+        storage = StorageManager(this)
+        currentConfig = storage.loadConfig()
+
         bindViews()
-        loadSavedState()
         setupListeners()
-        renderConfig()
-        updateSyncBadge()
+        applyConfigToUi(currentConfig)
+        refreshScreenState()
+        updatePendingLogsBadge()
 
-        if (token.isNotEmpty() && phone.isNotEmpty()) {
-            showMenuState()
-        } else {
-            showPhoneState()
-        }
-
-        refreshConfigAsync(false)
-        syncPendingLogsAsync(false)
+        countdownHandler.post(countdownRunnable)
+        fetchConfigAndSync()
     }
 
     override fun onResume() {
         super.onResume()
-        refreshConfigAsync(false)
-        syncPendingLogsAsync(false)
+        fetchConfigAndSync()
+    }
+
+    override fun onDestroy() {
+        countdownHandler.removeCallbacks(countdownRunnable)
+        otpResendTimer?.cancel()
+        mgmJob?.cancel()
+        island.release()
+        uiScope.cancel()
+        super.onDestroy()
     }
 
     private fun bindViews() {
-        islandDot = findViewById(R.id.islandDot)
-        islandText = findViewById(R.id.islandText)
-        syncBadge = findViewById(R.id.syncBadge)
-        tabHome = findViewById(R.id.tabHome)
-        tabHistory = findViewById(R.id.tabHistory)
-        navHome = findViewById(R.id.navHome)
-        navHistory = findViewById(R.id.navHistory)
+        island = DynamicIslandController(
+            findViewById(R.id.islandHost),
+            findViewById(R.id.dynamicIsland),
+            findViewById(R.id.islandDot),
+            findViewById(R.id.islandProgress),
+            findViewById(R.id.islandTitle),
+            findViewById(R.id.islandSubtitle),
+            findViewById(R.id.islandBadge)
+        )
 
-        txtAppName = findViewById(R.id.txtAppName)
-        txtAnnouncement = findViewById(R.id.txtAnnouncement)
-        txtMaintenance = findViewById(R.id.txtMaintenance)
-        stepPhone = findViewById(R.id.stepPhone)
-        stepOtp = findViewById(R.id.stepOtp)
-        stepMenu = findViewById(R.id.stepMenu)
-        edtPhone = findViewById(R.id.edtPhone)
-        edtOtp = findViewById(R.id.edtOtp)
-        txtBalance = findViewById(R.id.txtBalance)
-        txtDue = findViewById(R.id.txtDue)
-        txtMainOffer = findViewById(R.id.txtMainOffer)
-        txtOffersHeader = findViewById(R.id.txtOffersHeader)
-        offersContainer = findViewById(R.id.offersContainer)
-        historyContainer = findViewById(R.id.historyContainer)
-        txtStatus = findViewById(R.id.txtStatus)
+        contentColumn = findViewById(R.id.contentColumn)
+        shimmerContainer = findViewById(R.id.shimmerContainer)
+        authContainer = findViewById(R.id.authContainer)
+        dashboardContainer = findViewById(R.id.dashboardContainer)
+        maintenanceOverlay = findViewById(R.id.maintenanceOverlay)
+        updateBanner = findViewById(R.id.updateBanner)
+        tvAnnouncement = findViewById(R.id.tvAnnouncement)
+
+        stepPhoneBox = findViewById(R.id.stepPhoneBox)
+        stepOtpBox = findViewById(R.id.stepOtpBox)
+        etPhone = findViewById(R.id.etPhone)
+        etOtp = findViewById(R.id.etOtp)
+        tvOtpTarget = findViewById(R.id.tvOtpTarget)
+        btnResendOtp = findViewById(R.id.btnResendOtp)
+        authSavedAccountsWrap = findViewById(R.id.authSavedAccountsWrap)
+        authSavedChipsRow = findViewById(R.id.authSavedChipsRow)
+
+        accountsSwitcherRow = findViewById(R.id.accountsSwitcherRow)
+        tvActivePhone = findViewById(R.id.tvActivePhone)
+        tvBalanceValue = findViewById(R.id.tvBalanceValue)
+        tvDataValidity = findViewById(R.id.tvDataValidity)
+        tvHeroTitle = findViewById(R.id.tvHeroTitle)
+        tvHeroDesc = findViewById(R.id.tvHeroDesc)
+        tvHeroCountdown = findViewById(R.id.tvHeroCountdown)
+        offersListContainer = findViewById(R.id.offersListContainer)
+        tvSyncStatus = findViewById(R.id.tvSyncStatus)
+        tvVersionFooter = findViewById(R.id.tvVersionFooter)
+
+        tvVersionFooter.text = String.format(
+            Locale.US, "%s v%s (Build %d) • %s",
+            currentConfig.appName, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.DEV_TELEGRAM
+        )
     }
 
     private fun setupListeners() {
-        findViewById<View>(R.id.btnSendOtp).setOnClickListener { sendOtp() }
-        findViewById<View>(R.id.btnVerifyOtp).setOnClickListener { verifyOtp() }
-        findViewById<View>(R.id.btnChangePhone).setOnClickListener { showPhoneState() }
-        findViewById<View>(R.id.btnCheckBalance).setOnClickListener { checkBalance() }
-        findViewById<View>(R.id.btnMainOffer).setOnClickListener {
-            val code = currentConfig.optString("offerCode", "GIFTWALKWIN6GDAY")
-            val title = currentConfig.optString("offerTitle", "عرض اليوم")
-            activateOffer("main", code, title)
+        findViewById<View>(R.id.dynamicIsland).applyTactilePress {
+            if (storage.getPendingLogs().isNotEmpty()) triggerManualSync() else showAccountsBottomSheet()
         }
-        findViewById<View>(R.id.btnLogout).setOnClickListener { logout() }
-        findViewById<View>(R.id.btnManualSync).setOnClickListener {
-            refreshConfigAsync(true)
-            syncPendingLogsAsync(true)
+        findViewById<View>(R.id.btnOpenUpdate).applyTactilePress { showUpdateBottomSheet() }
+        findViewById<View>(R.id.btnRetryMaintenance).applyTactilePress { fetchConfigAndSync(true) }
+
+        findViewById<View>(R.id.btnSendOtp).applyTactilePress {
+            val phone = djezzyApi.formatLocal07(etPhone.text.toString())
+            if (!phone.startsWith("07") || phone.length != 10) {
+                Haptics.error(this)
+                showResultSheet(false, "رقم غير صحيح", "أدخل رقم جيزي جزائري صحيح يبدأ بـ 07 ويتكون من 10 أرقام.")
+                return@applyTactilePress
+            }
+            requestOtp(phone)
         }
-        navHome.setOnClickListener { switchTab(true) }
-        navHistory.setOnClickListener { switchTab(false) }
+        findViewById<View>(R.id.btnPasteOtp).applyTactilePress { pasteOtpFromClipboard() }
+        findViewById<View>(R.id.btnVerifyOtp).applyTactilePress {
+            val otp = etOtp.text.toString().filter { it.isDigit() }
+            if (otp.length != 6) {
+                Haptics.error(this)
+                Toast.makeText(this, "الرمز يجب أن يتكون من 6 أرقام", Toast.LENGTH_SHORT).show()
+                return@applyTactilePress
+            }
+            verifyOtpAndSave(pendingOtpPhone07, otp)
+        }
+        btnResendOtp.applyTactilePress {
+            if (canResendOtp && pendingOtpPhone07.isNotBlank()) requestOtp(pendingOtpPhone07)
+        }
+        findViewById<View>(R.id.btnChangePhone).applyTactilePress { switchAuthStep(false) }
+
+        findViewById<View>(R.id.btnManageAccounts).applyTactilePress { showAccountsBottomSheet() }
+        findViewById<View>(R.id.btnRefreshBalance).applyTactilePress { refreshActiveBalance() }
+        findViewById<View>(R.id.btnActivateMain).applyTactilePress { activateMainOfferNow() }
+        findViewById<View>(R.id.btnRefreshConfig).applyTactilePress { fetchConfigAndSync(true) }
+        findViewById<View>(R.id.btnForceSync).applyTactilePress { triggerManualSync() }
     }
 
-    private fun switchTab(isHome: Boolean) {
-        tabHome.visibility = if (isHome) View.VISIBLE else View.GONE
-        tabHistory.visibility = if (isHome) View.GONE else View.VISIBLE
-        navHome.setBackgroundResource(if (isHome) R.drawable.bg_dock_active else 0)
-        navHistory.setBackgroundResource(if (!isHome) R.drawable.bg_dock_active else 0)
-        navHome.setTextColor(Color.parseColor(if (isHome) "#FFFFFF" else "#A1A1AA"))
-        navHistory.setTextColor(Color.parseColor(if (!isHome) "#FFFFFF" else "#A1A1AA"))
-        if (!isHome) renderLocalHistory()
-    }
-
-    private fun buildHttpClient(): OkHttpClient {
-        val trustAll = object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
-            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
-            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-        }
-        val sslContext = SSLContext.getInstance("TLS")
-        sslContext.init(null, arrayOf<TrustManager>(trustAll), SecureRandom())
-        return OkHttpClient.Builder()
-            .sslSocketFactory(sslContext.socketFactory, trustAll)
-            .hostnameVerifier { _, _ -> true }
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
-            .build()
-    }
-
-    private fun prefs() = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    private fun loadSavedState() {
-        val p = prefs()
-        token = p.getString(KEY_TOKEN, "") ?: ""
-        phone = p.getString(KEY_PHONE, "") ?: ""
-        val cached = p.getString(KEY_CONFIG, null)
-        if (!cached.isNullOrEmpty()) {
-            try {
-                currentConfig = JSONObject(cached)
-            } catch (_: Exception) {
-                currentConfig = defaultConfig()
+    private fun refreshScreenState(forceAuthScreen: Boolean = false) {
+        TransitionManager.beginDelayedTransition(contentColumn, AutoTransition().setDuration(240L))
+        val active = storage.getActiveAccount()
+        if (active == null || forceAuthScreen) {
+            authContainer.visibility = View.VISIBLE
+            dashboardContainer.visibility = View.GONE
+            renderSavedChipsInAuth()
+            island.render(IslandMode.IDLE, currentConfig.appName, "أضف رقم جيزي للبدء")
+        } else {
+            authContainer.visibility = View.GONE
+            dashboardContainer.visibility = View.VISIBLE
+            tvActivePhone.text = active.phone07
+            tvBalanceValue.text = active.lastBalance
+            tvDataValidity.text = active.lastValidity
+            renderAccountSwitcherBar()
+            updateCountdownDisplays()
+            if (!isBusy && storage.getPendingLogs().isEmpty() && storage.getMainOfferCooldown(active.phone07) <= System.currentTimeMillis()) {
+                island.render(IslandMode.IDLE, "نشط • ${active.phone07}", "اتصال مباشر بدون بروكسي")
             }
         }
     }
 
-    private fun defaultConfig(): JSONObject {
-        val offers = JSONArray()
-        val list = listOf(
-            arrayOf("mgm", "🎁 مكافأة 1GB (MGM)", "MGMBONUS1Go", "مجاني", "mgm"),
-            arrayOf("o2", "⚡ 4GB (70 DA)", "BTLINTSPEEDDAY2Go", "70 DA", "prod"),
-            arrayOf("o3", "🤝 5GB (90 DA)", "BTL500MBDAY", "90 DA", "prod"),
-            arrayOf("o4", "🚀 10GB (300 DA)", "BTLINTSPEED300DA10GO", "300 DA", "prod"),
-            arrayOf("o5", "💎 30GB (1000 DA)", "BTLINTSPEED1000DA30GO", "1000 DA", "prod"),
-            arrayOf("o6", "👑 60GB (1500 DA)", "BTLINTSPEED1500DA60GO", "1500 DA", "prod"),
-            arrayOf("o7", "👑 IMTIYAZ 800DA", "BTLHYBMONTHLY800DA", "800 DA", "prod"),
-            arrayOf("o8", "👑 IMTIYAZ 1000DA", "BTLHYBMONTHLY1000DA", "1000 DA", "prod"),
-            arrayOf("o9", "👑 IMTIYAZ 2000DA", "BTL2C2000", "2000 DA", "prod")
-        )
-        for (o in list) {
-            offers.put(JSONObject().apply {
-                put("id", o[0]); put("name", o[1]); put("code", o[2]); put("price", o[3]); put("type", o[4])
-            })
-        }
-        return JSONObject().apply {
-            put("appName", "ASOMI Djezzy")
-            put("offerTitle", "🔥 عرض اليوم الخاص (60GB)")
-            put("offerCode", "GIFTWALKWIN6GDAY")
-            put("announcement", "اتصال مباشر بشبكة جيزي بدون بروكسي — يعمل بدون رصيد إنترنت!")
-            put("maintenance", false)
-            put("offers", offers)
+    private fun switchAuthStep(showOtp: Boolean) {
+        TransitionManager.beginDelayedTransition(contentColumn, AutoTransition().setDuration(220L))
+        stepPhoneBox.visibility = if (showOtp) View.GONE else View.VISIBLE
+        stepOtpBox.visibility = if (showOtp) View.VISIBLE else View.GONE
+        if (!showOtp) {
+            otpResendTimer?.cancel()
+            canResendOtp = true
         }
     }
 
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-
-    private fun makeCircleDrawable(colorHex: String): GradientDrawable {
-        return GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.parseColor(colorHex))
-        }
-    }
-
-    private fun renderConfig() {
-        txtAppName.text = currentConfig.optString("appName", "ASOMI Djezzy")
-        val ann = currentConfig.optString("announcement", "")
-        if (ann.isNotEmpty()) {
-            txtAnnouncement.text = ann
-            txtAnnouncement.visibility = View.VISIBLE
-        } else {
-            txtAnnouncement.visibility = View.GONE
-        }
-
-        val maint = currentConfig.optBoolean("maintenance", false)
-        if (maint) {
-            txtMaintenance.visibility = View.VISIBLE
-            stepPhone.visibility = View.GONE
-            stepOtp.visibility = View.GONE
-            stepMenu.visibility = View.GONE
+    private fun renderSavedChipsInAuth() {
+        val accounts = storage.getAccounts()
+        authSavedChipsRow.removeAllViews()
+        if (accounts.isEmpty()) {
+            authSavedAccountsWrap.visibility = View.GONE
             return
-        } else {
-            txtMaintenance.visibility = View.GONE
+        }
+        authSavedAccountsWrap.visibility = View.VISIBLE
+        for (acc in accounts) {
+            val chip = createAccountChip(acc.phone07, false)
+            chip.applyTactilePress {
+                storage.setActivePhone(acc.phone07)
+                refreshScreenState(false)
+            }
+            authSavedChipsRow.addView(chip)
+        }
+    }
+
+    private fun renderAccountSwitcherBar() {
+        val accounts = storage.getAccounts()
+        val activePhone = storage.getActiveAccount()?.phone07
+        accountsSwitcherRow.removeAllViews()
+
+        for (acc in accounts) {
+            val isActive = acc.phone07 == activePhone
+            val chip = createAccountChip(acc.phone07, isActive)
+            chip.applyTactilePress {
+                if (!isActive) {
+                    storage.setActivePhone(acc.phone07)
+                    Haptics.success(this)
+                    refreshScreenState(false)
+                    island.render(IslandMode.SUCCESS, "تم التبديل إلى ${acc.phone07}", "جاهز للتفعيل الفوري")
+                }
+            }
+            accountsSwitcherRow.addView(chip)
         }
 
-        txtMainOffer.text = currentConfig.optString("offerTitle", "🔥 عرض اليوم الخاص (60GB)")
-        val offers = currentConfig.optJSONArray("offers") ?: JSONArray()
-        txtOffersHeader.text = "باقي عروض جيزي المتوفرة (${offers.length()})"
-        offersContainer.removeAllViews()
+        val addChip = TextView(this).apply {
+            text = "+ رقم جديد"
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(context, R.color.neon_cyan))
+            typeface = ResourcesCompat.getFont(context, R.font.cairo_bold)
+            background = ContextCompat.getDrawable(context, R.drawable.bg_account_chip_idle)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(8) }
+        }
+        addChip.applyTactilePress {
+            switchAuthStep(false)
+            etPhone.setText("")
+            etOtp.setText("")
+            refreshScreenState(true)
+        }
+        accountsSwitcherRow.addView(addChip)
+    }
 
-        val badgeColors = listOf("#7C3AED", "#16A34A", "#DB2777", "#0284C7")
-        for (i in 0 until offers.length()) {
-            val o = offers.optJSONObject(i) ?: continue
-            val name = o.optString("name")
-            val code = o.optString("code")
-            val price = o.optString("price", "مجاني")
-            val type = o.optString("type", "prod")
+    private fun createAccountChip(phone07: String, isActive: Boolean): TextView {
+        return TextView(this).apply {
+            text = phone07
+            textDirection = View.TEXT_DIRECTION_LTR
+            textSize = 12.5f
+            setTextColor(ContextCompat.getColor(context, if (isActive) R.color.white else R.color.text_secondary))
+            typeface = ResourcesCompat.getFont(context, if (isActive) R.font.cairo_extrabold else R.font.cairo_bold)
+            background = ContextCompat.getDrawable(context, if (isActive) R.drawable.bg_account_chip_active else R.drawable.bg_account_chip_idle)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(8) }
+        }
+    }
 
-            val row = LinearLayout(this).apply {
+    private fun requestOtp(phone07: String) {
+        if (isBusy) return
+        setLoading(true, "جاري إرسال OTP إلى $phone07...")
+        uiScope.launch {
+            val result = withContext(Dispatchers.IO) { djezzyApi.sendOtp(phone07) }
+            setLoading(false)
+            if (result.success) {
+                Haptics.success(this@MainActivity)
+                pendingOtpPhone07 = phone07
+                tvOtpTarget.text = "أدخل الرمز المرسل إلى $phone07"
+                switchAuthStep(true)
+                startOtpResendTimer()
+                island.render(IslandMode.SUCCESS, "تم إرسال الرمز", phone07)
+            } else {
+                Haptics.error(this@MainActivity)
+                island.render(IslandMode.ERROR, "فشل إرسال OTP", result.title)
+                showResultSheet(false, result.title, result.message, result.rawBody)
+            }
+        }
+    }
+
+    private fun pasteOtpFromClipboard() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clip = cm?.primaryClip
+        if (clip == null || clip.itemCount == 0) {
+            Toast.makeText(this, "الحافظة فارغة", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val text = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty()
+        val match = Regex("\\d{6}").find(text) ?: Regex("\\d{4,6}").find(text)
+        if (match != null) {
+            etOtp.setText(match.value)
+            etOtp.setSelection(match.value.length)
+            Haptics.success(this)
+            island.render(IslandMode.SUCCESS, "تم لصق الرمز ${match.value}", "اضغط تأكيد الدخول")
+        } else {
+            Haptics.error(this)
+            Toast.makeText(this, "لا يوجد رمز رقمي في الحافظة", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun startOtpResendTimer() {
+        otpResendTimer?.cancel()
+        canResendOtp = false
+        btnResendOtp.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+        otpResendTimer = object : CountDownTimer(60_000L, 1000L) {
+            override fun onTick(ms: Long) {
+                btnResendOtp.text = String.format(Locale.US, "إعادة الإرسال (%ds)", (ms / 1000L).toInt())
+            }
+            override fun onFinish() {
+                canResendOtp = true
+                btnResendOtp.text = "إعادة إرسال الرمز"
+                btnResendOtp.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.neon_cyan))
+            }
+        }.start()
+    }
+
+    private fun verifyOtpAndSave(phone07: String, otp: String) {
+        if (isBusy) return
+        setLoading(true, "جاري التحقق من الرمز...")
+        uiScope.launch {
+            val result = withContext(Dispatchers.IO) { djezzyApi.verifyOtp(phone07, otp) }
+            setLoading(false)
+            if (result.success) {
+                Haptics.success(this@MainActivity)
+                otpResendTimer?.cancel()
+                val msisdn = djezzyApi.normalizeMsisdn(phone07)
+                storage.saveOrUpdateAccount(
+                    AccountSession(phone07, msisdn, result.accessToken, result.refreshToken),
+                    setActive = true
+                )
+                recordAndSyncLog(msisdn, "تسجيل دخول", "ناجح")
+                refreshScreenState(false)
+                island.render(IslandMode.SUCCESS, "مرحباً $phone07", "تم حفظ الجلسة بنجاح")
+                refreshActiveBalance()
+            } else {
+                Haptics.error(this@MainActivity)
+                island.render(IslandMode.ERROR, "فشل التحقق", result.title)
+                showResultSheet(false, result.title, result.message, result.rawBody)
+            }
+        }
+    }
+
+    private fun refreshActiveBalance() {
+        val acc = storage.getActiveAccount() ?: return
+        if (isBusy) return
+        setLoading(true, "جاري فحص رصيد ${acc.phone07}...")
+        uiScope.launch {
+            val info = withContext(Dispatchers.IO) { djezzyApi.fetchBalance(acc.msisdn, acc.accessToken) }
+            setLoading(false)
+            if (info.success) {
+                storage.updateAccountBalance(acc.phone07, info.mainBalance, info.validity)
+                tvBalanceValue.text = info.mainBalance
+                tvDataValidity.text = info.validity
+                Haptics.success(this@MainActivity)
+                island.render(IslandMode.SUCCESS, "الرصيد: ${info.mainBalance}", info.validity)
+            } else {
+                Haptics.error(this@MainActivity)
+                island.render(IslandMode.ERROR, "تعذّر فحص الرصيد", "قد تحتاج لتجديد الجلسة")
+                showResultSheet(false, "تعذّر جلب الرصيد", info.validity, info.rawDetails)
+            }
+        }
+    }
+
+    private fun activateMainOfferNow() {
+        val acc = storage.getActiveAccount() ?: return
+        if (isBusy) return
+        val code = currentConfig.offerCode.ifBlank { "GIFTWALKWIN6GDAY" }
+        val title = currentConfig.offerTitle
+        setLoading(true, "جاري تفعيل $title...")
+        uiScope.launch {
+            val res = withContext(Dispatchers.IO) { djezzyApi.activateMainOffer(acc.msisdn, acc.accessToken, code, title) }
+            setLoading(false)
+            recordAndSyncLog(acc.msisdn, title, if (res.success) "ناجح" else "فاشل")
+            if (res.success) {
+                Haptics.success(this@MainActivity)
+                val cooldownMs = currentConfig.cooldownHours.coerceAtLeast(1) * 3600_000L
+                storage.setMainOfferCooldown(acc.phone07, System.currentTimeMillis() + cooldownMs)
+                updateCountdownDisplays()
+                island.render(IslandMode.SUCCESS, "تم تفعيل العرض!", title)
+            } else {
+                Haptics.error(this@MainActivity)
+                island.render(IslandMode.ERROR, "لم يتم التفعيل", res.title)
+            }
+            showResultSheet(res.success, res.title, res.message, res.rawBody)
+        }
+    }
+
+    private fun activateOfferItem(offer: OfferItem) {
+        val acc = storage.getActiveAccount() ?: return
+        if (offer.type == "mgm") {
+            showMgmBottomSheet(offer)
+            return
+        }
+        if (isBusy) return
+        setLoading(true, "جاري تفعيل ${offer.name}...")
+        uiScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                if (offer.type == "main") {
+                    djezzyApi.activateMainOffer(acc.msisdn, acc.accessToken, offer.code, offer.name)
+                } else {
+                    djezzyApi.activateProductOffer(acc.msisdn, acc.accessToken, offer.code, offer.name)
+                }
+            }
+            setLoading(false)
+            recordAndSyncLog(acc.msisdn, offer.name, if (res.success) "ناجح" else "فاشل")
+            if (res.success) {
+                Haptics.success(this@MainActivity)
+                island.render(IslandMode.SUCCESS, "تم التفعيل", offer.name)
+            } else {
+                Haptics.error(this@MainActivity)
+                island.render(IslandMode.ERROR, "تعذّر التفعيل", offer.name)
+            }
+            showResultSheet(res.success, res.title, res.message, res.rawBody)
+        }
+    }
+
+    private fun fetchConfigAndSync(showToast: Boolean = false) {
+        uiScope.launch {
+            val raw = withContext(Dispatchers.IO) { workerApi.fetchConfigRaw() }
+            if (!raw.isNullOrBlank()) {
+                storage.saveConfigJson(raw)
+                currentConfig = storage.parseConfig(raw)
+                applyConfigToUi(currentConfig)
+                if (showToast) Toast.makeText(this@MainActivity, "تم تحديث قائمة العروض", Toast.LENGTH_SHORT).show()
+            }
+            val pending = storage.getPendingLogs()
+            if (pending.isNotEmpty()) {
+                val synced = withContext(Dispatchers.IO) { workerApi.sendLogsBatch(pending) }
+                if (synced != null) {
+                    storage.removeSyncedLogs(synced)
+                } else {
+                    LogSyncWorker.scheduleSync(this@MainActivity)
+                }
+                updatePendingLogsBadge()
+            }
+        }
+    }
+
+    private fun applyConfigToUi(cfg: AppConfig) {
+        findViewById<TextView>(R.id.tvAuthBrand).text = cfg.appName
+        tvHeroTitle.text = cfg.offerTitle
+        tvHeroDesc.text = "الكود: ${cfg.offerCode} • تفعيل مباشر عبر Walk / Product"
+        maintenanceOverlay.visibility = if (cfg.maintenance) View.VISIBLE else View.GONE
+
+        if (cfg.announcement.isNotBlank()) {
+            tvAnnouncement.visibility = View.VISIBLE
+            tvAnnouncement.text = cfg.announcement
+        } else {
+            tvAnnouncement.visibility = View.GONE
+        }
+
+        val hasUpdate = cfg.apkUrl.isNotBlank() &&
+            (cfg.latestVersionCode > BuildConfig.VERSION_CODE ||
+                (cfg.latestVersion.isNotBlank() && cfg.latestVersion != BuildConfig.VERSION_NAME))
+        if (hasUpdate) {
+            updateBanner.visibility = View.VISIBLE
+            findViewById<TextView>(R.id.tvUpdateTitle).text = "تحديث جديد v${cfg.latestVersion} متوفر"
+            findViewById<TextView>(R.id.tvUpdateSubtitle).text =
+                cfg.updateNotes.ifBlank { "اضغط لتحميل النسخة الجديدة بدون حذف بياناتك" }
+            if (cfg.forceUpdate) showUpdateBottomSheet()
+        } else {
+            updateBanner.visibility = View.GONE
+        }
+
+        renderDynamicOffers(cfg.offers)
+    }
+
+    private fun renderDynamicOffers(offers: List<OfferItem>) {
+        offersListContainer.removeAllViews()
+        val list = if (offers.isNotEmpty()) offers else AppConfig.defaultOffers()
+        for (offer in list) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = ContextCompat.getDrawable(context, R.drawable.bg_glass_card)
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(10) }
+            }
+
+            val topRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.bg_pill_btn)
-                setPadding(dp(12), dp(9), dp(12), dp(9))
-                isClickable = true
-                isFocusable = true
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(9) }
-            }
-
-            val icon = TextView(this).apply {
-                text = if (type == "mgm") "🎁" else "📶"
-                textSize = 15f
-                gravity = Gravity.CENTER
-                background = makeCircleDrawable(badgeColors[i % badgeColors.size])
-                layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
-                    marginEnd = dp(10)
-                }
             }
 
             val titleTv = TextView(this).apply {
-                text = name
-                setTextColor(Color.parseColor("#F4F4F5"))
-                textSize = 13.5f
-                setTypeface(null, Typeface.BOLD)
+                text = offer.name
+                textSize = 14.5f
+                setTextColor(ContextCompat.getColor(context, R.color.text_primary))
+                typeface = ResourcesCompat.getFont(context, R.font.cairo_extrabold)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
+            topRow.addView(titleTv)
 
             val priceTv = TextView(this).apply {
-                text = price
-                setTextColor(Color.parseColor("#CBD5E1"))
-                textSize = 11.5f
-                setPadding(dp(10), dp(4), dp(10), dp(4))
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#18FFFFFF"))
-                    cornerRadius = dp(99).toFloat()
+                text = offer.price.ifBlank { "مجاني" }
+                textSize = 11f
+                setTextColor(ContextCompat.getColor(context, if (offer.type == "mgm") R.color.neon_pink else R.color.neon_cyan))
+                typeface = ResourcesCompat.getFont(context, R.font.cairo_bold)
+                background = ContextCompat.getDrawable(context, R.drawable.bg_badge_pill)
+                setPadding(dp(10), dp(3), dp(10), dp(3))
+            }
+            topRow.addView(priceTv)
+            card.addView(topRow)
+
+            val actionBtn = TextView(this).apply {
+                text = if (offer.type == "mgm") "فتح محرك الدعوات التلقائي MGM" else "تفعيل العرض الآن"
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(ContextCompat.getColor(context, R.color.white))
+                typeface = ResourcesCompat.getFont(context, R.font.cairo_bold)
+                background = ContextCompat.getDrawable(
+                    context, if (offer.type == "mgm") R.drawable.bg_pill_3d_primary else R.drawable.bg_pill_3d_cyan
+                )
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
+                    .apply { topMargin = dp(10) }
+            }
+            actionBtn.applyTactilePress { activateOfferItem(offer) }
+            card.addView(actionBtn)
+            offersListContainer.addView(card)
+        }
+    }
+
+    private fun recordAndSyncLog(msisdn: String, offer: String, status: String) {
+        val online = isInternetAvailable()
+        storage.enqueueLog(msisdn, offer, status, !online)
+        updatePendingLogsBadge()
+        LogSyncWorker.scheduleSync(this)
+
+        uiScope.launch {
+            for (waitMs in listOf(0L, 12000L)) {
+                if (waitMs > 0) delay(waitMs)
+                val pending = storage.getPendingLogs()
+                if (pending.isEmpty()) break
+                val synced = withContext(Dispatchers.IO) { workerApi.sendLogsBatch(pending) }
+                if (synced != null) {
+                    storage.removeSyncedLogs(synced)
+                    updatePendingLogsBadge()
+                    break
                 }
             }
-
-            row.addView(icon)
-            row.addView(titleTv)
-            row.addView(priceTv)
-            row.setOnClickListener { activateOffer(type, code, name) }
-            offersContainer.addView(row)
         }
     }
 
-    private fun showPhoneState() {
-        if (currentConfig.optBoolean("maintenance", false)) return
-        stepPhone.visibility = View.VISIBLE
-        stepOtp.visibility = View.GONE
-        stepMenu.visibility = View.GONE
-        islandText.text = "ASOMI • اتصال مباشر DZ"
-    }
-
-    private fun showOtpState() {
-        stepPhone.visibility = View.GONE
-        stepOtp.visibility = View.VISIBLE
-        stepMenu.visibility = View.GONE
-    }
-
-    private fun showMenuState() {
-        if (currentConfig.optBoolean("maintenance", false)) return
-        stepPhone.visibility = View.GONE
-        stepOtp.visibility = View.GONE
-        stepMenu.visibility = View.VISIBLE
-        islandText.text = "نشط • $phone"
-    }
-
-    private fun showStatus(msg: String, type: String) {
-        mainHandler.post {
-            txtStatus.visibility = View.VISIBLE
-            txtStatus.text = msg
-            val bg = GradientDrawable().apply { cornerRadius = dp(14).toFloat() }
-            when (type) {
-                "ok" -> {
-                    bg.setColor(Color.parseColor("#2A22C55E"))
-                    bg.setStroke(dp(1), Color.parseColor("#7722C55E"))
-                    txtStatus.setTextColor(Color.parseColor("#BBF7D0"))
-                }
-                "warn" -> {
-                    bg.setColor(Color.parseColor("#2AF59E0B"))
-                    bg.setStroke(dp(1), Color.parseColor("#77F59E0B"))
-                    txtStatus.setTextColor(Color.parseColor("#FDE68A"))
-                }
-                else -> {
-                    bg.setColor(Color.parseColor("#2AEF4444"))
-                    bg.setStroke(dp(1), Color.parseColor("#77EF4444"))
-                    txtStatus.setTextColor(Color.parseColor("#FECACA"))
-                }
-            }
-            txtStatus.background = bg
-        }
-    }
-
-    private fun formatMsisdn(p: String): String {
-        val c = p.replace(Regex("\\D"), "")
-        return when {
-            c.startsWith("213") -> c
-            c.startsWith("0") -> "213" + c.substring(1)
-            else -> "213$c"
-        }
-    }
-
-    private fun nowDZ(): String {
-        val sdf = SimpleDateFormat("dd/MM/yyyy, HH:mm:ss", Locale.US)
-        sdf.timeZone = TimeZone.getTimeZone("Africa/Algiers")
-        return sdf.format(Date())
-    }
-
-    private fun djRequestBuilder(url: String, bearer: String? = null): Request.Builder {
-        val b = Request.Builder()
-            .url(url)
-            .header("User-Agent", USER_AGENT)
-            .header("Accept", "application/json")
-            .header("Content-Type", "application/json")
-            .header("accept-language", "fr")
-        if (!bearer.isNullOrEmpty()) {
-            b.header("Authorization", "Bearer $bearer")
-        }
-        return b
-    }
-
-    private fun sendOtp() {
-        val raw = edtPhone.text.toString().trim()
-        if (!Regex("^07\\d{8}$").matches(raw)) {
-            showStatus("أدخل رقم جيزي صحيح يبدأ بـ 07 (10 أرقام)", "err")
+    private fun triggerManualSync() {
+        val pending = storage.getPendingLogs()
+        if (pending.isEmpty()) {
+            Toast.makeText(this, "جميع السجلات متزامنة بالفعل", Toast.LENGTH_SHORT).show()
             return
         }
-        showStatus("جاري إرسال رمز التحقق إلى $raw ...", "warn")
-        executor.execute {
-            try {
-                val num = formatMsisdn(raw)
-                val url = "$DJ_BASE/oauth2/registration?msisdn=$num&client_id=$DJ_CLIENT_ID&scope=smsotp"
-                val body = CONSENT_JSON.toRequestBody(jsonMedia)
-                val req = djRequestBuilder(url).post(body).build()
-                http.newCall(req).execute().use { res ->
-                    when (res.code) {
-                        200, 201, 202 -> {
-                            phone = raw
-                            showStatus("تم إرسال رمز SMS بنجاح!", "ok")
-                            mainHandler.post { showOtpState() }
-                        }
-                        400 -> showStatus("رقم غير صالح أو ليس من متعامل جيزي", "err")
-                        429 -> showStatus("تم حظر إرسال الرمز مؤقتاً — جرّب بعد قليل", "err")
-                        else -> showStatus("فشل إرسال الرمز (HTTP ${res.code})", "err")
-                    }
-                }
-            } catch (e: Exception) {
-                showStatus("تعذّر الاتصال بسيرفر جيزي: ${e.message?.take(60)}", "err")
+        island.render(IslandMode.LOADING, "جاري مزامنة ${pending.size} سجل...")
+        LogSyncWorker.scheduleSync(this)
+        uiScope.launch {
+            val synced = withContext(Dispatchers.IO) { workerApi.sendLogsBatch(pending) }
+            if (synced != null) {
+                storage.removeSyncedLogs(synced)
+                Haptics.success(this@MainActivity)
+                island.render(IslandMode.SUCCESS, "تمت المزامنة بنجاح", "أُرسل ${synced.size} سجل للإدارة")
+            } else {
+                island.render(IslandMode.SYNC_PENDING, "بانتظار الإنترنت للمزامنة", "سيُرسل تلقائياً عبر WorkManager", pending.size.toString())
             }
+            updatePendingLogsBadge()
         }
     }
 
-    private fun verifyOtp() {
-        val otp = edtOtp.text.toString().trim()
-        if (!Regex("^\\d{6}$").matches(otp)) {
-            showStatus("الرمز يجب أن يتكون من 6 أرقام", "err")
-            return
-        }
-        showStatus("جاري التحقق من الرمز...", "warn")
-        executor.execute {
-            try {
-                val num = formatMsisdn(phone)
-                val form = FormBody.Builder()
-                    .add("otp", otp)
-                    .add("mobileNumber", num)
-                    .add("scope", "djezzyAppV2")
-                    .add("client_id", DJ_CLIENT_ID)
-                    .add("client_secret", DJ_CLIENT_SECRET)
-                    .add("grant_type", "mobile")
-                    .build()
-                val req = Request.Builder()
-                    .url("$DJ_BASE/oauth2/token")
-                    .header("User-Agent", USER_AGENT)
-                    .header("Content-Type", "application/x-www-form-urlencoded")
-                    .post(form)
-                    .build()
-                http.newCall(req).execute().use { res ->
-                    val txt = res.body?.string() ?: ""
-                    if (res.code == 200) {
-                        val tok = JSONObject(txt).optString("access_token", "")
-                        if (tok.isNotEmpty()) {
-                            token = tok
-                            prefs().edit().putString(KEY_TOKEN, token).putString(KEY_PHONE, phone).apply()
-                            showStatus("تم تسجيل الدخول بنجاح!", "ok")
-                            mainHandler.post { showMenuState() }
-                            enqueueLog(num, "تسجيل دخول", "ناجح")
-                            return@execute
-                        }
-                    }
-                    showStatus("الرمز غير صحيح أو منتهي (HTTP ${res.code})", "err")
-                }
-            } catch (e: Exception) {
-                showStatus("خطأ في الاتصال بسيرفر جيزي: ${e.message?.take(60)}", "err")
-            }
+    private fun updatePendingLogsBadge() {
+        val count = storage.getPendingLogs().size
+        tvSyncStatus.text = String.format(
+            Locale.US, "السجلات المعلقة: %d (%s)",
+            count, if (count == 0) "متزامن بالكامل" else "WorkManager جاهز بالخلفية"
+        )
+        if (!isBusy && count > 0) {
+            island.render(IslandMode.SYNC_PENDING, "سجلات بانتظار المزامنة", "اضغط للمزامنة أو تُرسل تلقائياً", count.toString())
         }
     }
 
-    private fun checkBalance() {
-        showStatus("جاري فحص الرصيد...", "warn")
-        executor.execute {
-            try {
-                val num = formatMsisdn(phone)
-                val req = djRequestBuilder("$DJ_BASE/api/v1/subscribers/main-balance/$num", token).get().build()
-                http.newCall(req).execute().use { res ->
-                    if (res.code == 200) {
-                        val data = JSONObject(res.body?.string() ?: "{}").optJSONObject("data")
-                        val bal = data?.optDouble("mainBalance", 0.0) ?: 0.0
-                        val due = data?.optInt("due", 0) ?: 0
-                        mainHandler.post {
-                            txtBalance.text = String.format(Locale.US, "%.2f DA", bal)
-                            txtDue.text = "الصلاحية المتبقية: $due يوم"
-                        }
-                        showStatus("تم تحديث الرصيد بنجاح", "ok")
-                    } else {
-                        showStatus("تعذّر جلب الرصيد — ربما انتهت الجلسة (HTTP ${res.code})", "err")
-                    }
-                }
-            } catch (e: Exception) {
-                showStatus("فشل الاتصال بسيرفر جيزي", "err")
-            }
-        }
-    }
+    private fun updateCountdownDisplays() {
+        val acc = storage.getActiveAccount() ?: return
+        val remaining = storage.getMainOfferCooldown(acc.phone07) - System.currentTimeMillis()
+        if (remaining > 0L) {
+            val totalSec = remaining / 1000L
+            val d = totalSec / 86400L
+            val h = (totalSec % 86400L) / 3600L
+            val m = (totalSec % 3600L) / 60L
+            val s = totalSec % 60L
+            val formatted = if (d > 0) String.format(Locale.US, "%dd %02d:%02d:%02d", d, h, m, s)
+            else String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
 
-    private fun activateOffer(type: String, code: String, label: String) {
-        showStatus("جاري تفعيل $label ...", "warn")
-        executor.execute {
-            val num = formatMsisdn(phone)
-            var ok = false
-            var msg = "فشل التفعيل"
-            try {
-                val payload = JSONObject().put("packageCode", code).toString().toRequestBody(jsonMedia)
-                when (type) {
-                    "mgm" -> {
-                        val r0 = http.newCall(
-                            djRequestBuilder("$DJ_BASE/api/v1/services/mgm/activate-reward/$num", token).post(payload).build()
-                        ).execute()
-                        val t0 = r0.body?.string() ?: ""
-                        val c0 = r0.code
-                        r0.close()
-                        if (c0 == 200 || t0.lowercase(Locale.US).contains("successfully")) {
-                            ok = true
-                            msg = "🎉 تم تفعيل $label بنجاح!"
-                        } else {
-                            showStatus("جاري تشغيل محرك الدعوات التلقائي لـ MGM...", "warn")
-                            val rnd = SecureRandom()
-                            for (attempt in 1..6) {
-                                val sb = StringBuilder("2137")
-                                repeat(8) { sb.append(rnd.nextInt(10)) }
-                                val target = sb.toString()
-                                val invBody = JSONObject().put("msisdnReciever", target).toString().toRequestBody(jsonMedia)
-                                val invRes = http.newCall(
-                                    djRequestBuilder("$DJ_BASE/api/v1/services/mgm/send-invitation/$num", token).post(invBody).build()
-                                ).execute()
-                                val invCode = invRes.code
-                                invRes.close()
-                                if (invCode == 201) {
-                                    val regBody = CONSENT_JSON.toRequestBody(jsonMedia)
-                                    try {
-                                        http.newCall(
-                                            djRequestBuilder("$DJ_BASE/oauth2/registration?msisdn=$target&client_id=$DJ_CLIENT_ID&scope=smsotp")
-                                                .post(regBody).build()
-                                        ).execute().close()
-                                    } catch (_: Exception) {}
-                                    Thread.sleep(1100)
-                                    val actBody = JSONObject().put("packageCode", code).toString().toRequestBody(jsonMedia)
-                                    val actRes = http.newCall(
-                                        djRequestBuilder("$DJ_BASE/api/v1/services/mgm/activate-reward/$num", token).post(actBody).build()
-                                    ).execute()
-                                    val actTxt = actRes.body?.string() ?: ""
-                                    val actCode = actRes.code
-                                    actRes.close()
-                                    if (actCode == 200 || actTxt.lowercase(Locale.US).contains("successfully")) {
-                                        ok = true
-                                        msg = "🎉 تم تفعيل $label بنجاح!"
-                                        break
-                                    }
-                                }
-                            }
-                            if (!ok) msg = "فشل أو تم استنفاد حد مكافآت MGM لليوم"
-                        }
-                    }
-                    "main" -> {
-                        val r1 = http.newCall(
-                            djRequestBuilder("$DJ_BASE/api/v1/services/walk/activate-reward/$num", token).post(payload).build()
-                        ).execute()
-                        val c1 = r1.code
-                        r1.close()
-                        if (c1 in listOf(200, 201, 202)) {
-                            ok = true
-                            msg = "🎉 تم تفعيل $label بنجاح!"
-                        } else if (c1 == 409) {
-                            msg = "العرض مفعّل حالياً أو لم تنته مهلته"
-                        } else {
-                            val p2 = JSONObject().put("packageCode", code).toString().toRequestBody(jsonMedia)
-                            val r2 = http.newCall(
-                                djRequestBuilder("$DJ_BASE/api/v1/subscribers/activate-product/$num", token).post(p2).build()
-                            ).execute()
-                            val c2 = r2.code
-                            r2.close()
-                            if (c2 in listOf(200, 201, 202)) {
-                                ok = true
-                                msg = "🎉 تم تفعيل $label بنجاح!"
-                            } else {
-                                msg = if (c2 == 409) "العرض مفعّل حالياً" else "فشل التفعيل (HTTP $c2)"
-                            }
-                        }
-                    }
-                    else -> {
-                        val r = http.newCall(
-                            djRequestBuilder("$DJ_BASE/api/v1/subscribers/activate-product/$num", token).post(payload).build()
-                        ).execute()
-                        val c = r.code
-                        r.close()
-                        ok = c in listOf(200, 201, 202)
-                        msg = if (ok) "🎉 تم تفعيل $label بنجاح!" else "فشل التفعيل — تأكد من الرصيد (HTTP $c)"
-                    }
-                }
-                showStatus(msg, if (ok) "ok" else "err")
-                enqueueLog(num, label, if (ok) "ناجح" else "فاشل")
-            } catch (e: Exception) {
-                showStatus("تعذّر الاتصال المباشر بجيزي: ${e.message?.take(60)}", "err")
-            }
-        }
-    }
-
-    private fun logout() {
-        token = ""
-        phone = ""
-        prefs().edit().remove(KEY_TOKEN).remove(KEY_PHONE).apply()
-        showPhoneState()
-        showStatus("تم تسجيل الخروج بنجاح", "ok")
-    }
-
-    private fun getJsonArray(key: String): JSONArray {
-        val raw = prefs().getString(key, "[]") ?: "[]"
-        return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
-    }
-
-    private fun enqueueLog(num: String, offer: String, status: String) {
-        val id = "${System.currentTimeMillis()}_${(1000..9999).random()}"
-        val entry = JSONObject().apply {
-            put("id", id)
-            put("phone", num)
-            put("offer", offer)
-            put("status", status)
-            put("time", nowDZ())
-            put("offlineSync", false)
-        }
-
-        val hist = getJsonArray(KEY_HIST)
-        val newHist = JSONArray().apply { put(entry) }
-        for (i in 0 until minOf(hist.length(), 39)) newHist.put(hist.get(i))
-
-        val queue = getJsonArray(KEY_QUEUE)
-        queue.put(entry)
-
-        prefs().edit()
-            .putString(KEY_HIST, newHist.toString())
-            .putString(KEY_QUEUE, queue.toString())
-            .apply()
-
-        mainHandler.post { updateSyncBadge() }
-
-        syncPendingLogsAsync(false)
-        mainHandler.postDelayed({ syncPendingLogsAsync(false) }, 6000)
-        mainHandler.postDelayed({ syncPendingLogsAsync(false) }, 18000)
-        mainHandler.postDelayed({ syncPendingLogsAsync(false) }, 40000)
-    }
-
-    private fun updateSyncBadge() {
-        val count = getJsonArray(KEY_QUEUE).length()
-        if (count > 0) {
-            islandDot.background = makeCircleDrawable("#F59E0B")
-            syncBadge.visibility = View.VISIBLE
-            syncBadge.text = "معلّق: $count"
-            syncBadge.background = GradientDrawable().apply {
-                setColor(Color.parseColor("#33F59E0B"))
-                setStroke(dp(1), Color.parseColor("#66F59E0B"))
-                cornerRadius = dp(99).toFloat()
+            tvHeroCountdown.text = "المتبقي: $formatted"
+            tvHeroCountdown.setTextColor(ContextCompat.getColor(this, R.color.neon_purple))
+            if (!isBusy && storage.getPendingLogs().isEmpty()) {
+                island.render(IslandMode.COUNTDOWN, "العدّاد للتفعيل القادم", formatted, acc.phone07.takeLast(4))
             }
         } else {
-            islandDot.background = makeCircleDrawable("#22C55E")
-            syncBadge.visibility = View.GONE
+            tvHeroCountdown.text = "جاهز للتفعيل"
+            tvHeroCountdown.setTextColor(ContextCompat.getColor(this, R.color.neon_emerald))
         }
     }
 
-    private fun syncPendingLogsAsync(manual: Boolean) {
-        if (isSyncing) return
-        val queue = getJsonArray(KEY_QUEUE)
-        if (queue.length() == 0) {
-            if (manual) showStatus("كل السجلات متزامنة بالفعل!", "ok")
-            return
-        }
-        isSyncing = true
-        executor.execute {
-            try {
-                val nowMs = System.currentTimeMillis()
-                val items = JSONArray()
-                for (i in 0 until queue.length()) {
-                    val obj = JSONObject(queue.getJSONObject(i).toString())
-                    val ts = obj.optString("id").substringBefore("_").toLongOrNull() ?: nowMs
-                    if (nowMs - ts > 4000) obj.put("offlineSync", true)
-                    items.put(obj)
-                }
-                val body = JSONObject().put("items", items).toString().toRequestBody(jsonMedia)
-                val req = Request.Builder().url("$WORKER_BASE/api/logs/batch").post(body).build()
-                http.newCall(req).execute().use { res ->
-                    if (res.isSuccessful) {
-                        val resp = JSONObject(res.body?.string() ?: "{}")
-                        val synced = resp.optJSONArray("syncedIds") ?: JSONArray()
-                        val done = HashSet<String>()
-                        for (i in 0 until synced.length()) done.add(synced.optString(i))
+    private fun showResultSheet(success: Boolean, title: String, message: String, technical: String = "") {
+        val dialog = BottomSheetDialog(this, R.style.Theme_AsomiBottomSheet)
+        val view = LayoutInflater.from(this).inflate(R.layout.sheet_result, null)
+        val badge = view.findViewById<TextView>(R.id.sheetStatusBadge)
+        val tvTitle = view.findViewById<TextView>(R.id.sheetTitle)
+        val tvMsg = view.findViewById<TextView>(R.id.sheetMessage)
+        val tvTech = view.findViewById<TextView>(R.id.sheetTechnical)
+        val btnClose = view.findViewById<View>(R.id.sheetBtnClose)
+        val btnTech = view.findViewById<View>(R.id.sheetBtnToggleTech)
 
-                        val latest = getJsonArray(KEY_QUEUE)
-                        val remaining = JSONArray()
-                        for (i in 0 until latest.length()) {
-                            val item = latest.getJSONObject(i)
-                            if (!done.contains(item.optString("id"))) remaining.put(item)
+        badge.text = if (success) "نجاح العملية" else "تنبيه / خطأ"
+        badge.setTextColor(ContextCompat.getColor(this, if (success) R.color.neon_emerald else R.color.neon_pink))
+        tvTitle.text = title
+        tvMsg.text = message
+
+        if (technical.isBlank()) {
+            btnTech.visibility = View.GONE
+        } else {
+            tvTech.text = technical.take(900)
+            btnTech.applyTactilePress {
+                tvTech.visibility = if (tvTech.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
+        }
+        btnClose.applyTactilePress { dialog.dismiss() }
+        dialog.setContentView(view)
+        dialog.show()
+    }
+
+    private fun showAccountsBottomSheet() {
+        val dialog = BottomSheetDialog(this, R.style.Theme_AsomiBottomSheet)
+        val view = LayoutInflater.from(this).inflate(R.layout.sheet_accounts, null)
+        val listWrap = view.findViewById<LinearLayout>(R.id.sheetAccountsList)
+        val accounts = storage.getAccounts()
+        val activePhone = storage.getActiveAccount()?.phone07
+
+        if (accounts.isEmpty()) {
+            listWrap.addView(TextView(this).apply {
+                text = "لا توجد أرقام محفوظة حالياً."
+                setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
+                setPadding(dp(8), dp(12), dp(8), dp(12))
+            })
+        } else {
+            for (acc in accounts) {
+                val isCurrent = acc.phone07 == activePhone
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = ContextCompat.getDrawable(context, if (isCurrent) R.drawable.bg_account_chip_active else R.drawable.bg_glass_card)
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(10) }
+                }
+
+                val infoCol = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                infoCol.addView(TextView(this).apply {
+                    text = if (isCurrent) "${acc.phone07} (نشط)" else acc.phone07
+                    textDirection = View.TEXT_DIRECTION_LTR
+                    textSize = 15f
+                    setTextColor(ContextCompat.getColor(context, R.color.text_primary))
+                    typeface = ResourcesCompat.getFont(context, R.font.cairo_extrabold)
+                })
+                infoCol.addView(TextView(this).apply {
+                    text = "الرصيد: ${acc.lastBalance}"
+                    textSize = 11.5f
+                    setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
+                })
+                row.addView(infoCol)
+
+                val btnDel = TextView(this).apply {
+                    text = "حذف"
+                    textSize = 12f
+                    setTextColor(ContextCompat.getColor(context, R.color.neon_pink))
+                    typeface = ResourcesCompat.getFont(context, R.font.cairo_bold)
+                    background = ContextCompat.getDrawable(context, R.drawable.bg_pill_3d_dark)
+                    setPadding(dp(12), dp(6), dp(12), dp(6))
+                }
+                btnDel.applyTactilePress {
+                    storage.removeAccount(acc.phone07)
+                    dialog.dismiss()
+                    refreshScreenState()
+                }
+                row.addView(btnDel)
+                row.applyTactilePress {
+                    storage.setActivePhone(acc.phone07)
+                    Haptics.success(this)
+                    dialog.dismiss()
+                    refreshScreenState(false)
+                }
+                listWrap.addView(row)
+            }
+        }
+
+        view.findViewById<View>(R.id.sheetBtnAddAccount).applyTactilePress {
+            dialog.dismiss()
+            switchAuthStep(false)
+            etPhone.setText("")
+            etOtp.setText("")
+            refreshScreenState(true)
+        }
+        dialog.setContentView(view)
+        dialog.show()
+    }
+
+    private fun showMgmBottomSheet(offer: OfferItem) {
+        val acc = storage.getActiveAccount() ?: return
+        val code = offer.code.ifBlank { "MGMBONUS1Go" }
+        val dialog = BottomSheetDialog(this, R.style.Theme_AsomiBottomSheet)
+        val view = LayoutInflater.from(this).inflate(R.layout.sheet_mgm, null)
+        val etTarget = view.findViewById<EditText>(R.id.etMgmTarget)
+        val tvLog = view.findViewById<TextView>(R.id.tvMgmLog)
+        val btnStart = view.findViewById<TextView>(R.id.btnStartMgm)
+        val btnStop = view.findViewById<View>(R.id.btnStopMgm)
+
+        fun appendLog(line: String) {
+            val prev = tvLog.text.toString()
+            val updated = if (prev.startsWith("جاهز")) line else "$prev\n$line"
+            tvLog.text = updated.lines().takeLast(6).joinToString("\n")
+        }
+
+        btnStart.applyTactilePress {
+            mgmJob?.cancel()
+            btnStart.isEnabled = false
+            btnStop.visibility = View.VISIBLE
+            island.render(IslandMode.LOADING, "محرك MGM يعمل...", "جاري فحص وتفعيل 1GB")
+
+            mgmJob = uiScope.launch {
+                appendLog("[1] محاولة تفعيل المكافأة مباشرة...")
+                val direct = withContext(Dispatchers.IO) { djezzyApi.activateMgmReward(acc.msisdn, acc.accessToken, code) }
+                var won = direct.success
+                if (won) {
+                    appendLog("OK -> تم تفعيل 1GB مباشرة!")
+                } else {
+                    val custom = djezzyApi.formatLocal07(etTarget.text.toString())
+                    val targets = if (custom.startsWith("07") && custom.length == 10) {
+                        listOf(custom)
+                    } else {
+                        List(6) { "07" + String.format(Locale.US, "%08d", Random.nextInt(10000000, 99999999)) }
+                    }
+                    for ((idx, targetPhone) in targets.withIndex()) {
+                        if (!isActive) break
+                        appendLog("[${idx + 1}/${targets.size}] دعوة $targetPhone ...")
+                        val invited = withContext(Dispatchers.IO) { djezzyApi.sendMgmInvite(acc.msisdn, acc.accessToken, targetPhone) }
+                        if (invited) {
+                            appendLog("تم إرسال الدعوة -> تفعيل 1GB...")
+                            delay(1100L)
+                            val act = withContext(Dispatchers.IO) { djezzyApi.activateMgmReward(acc.msisdn, acc.accessToken, code) }
+                            if (act.success) {
+                                won = true
+                                appendLog("SUCCESS -> تمت إضافة 1GB بنجاح!")
+                                break
+                            }
+                        } else {
+                            appendLog("تخطي $targetPhone...")
                         }
-                        prefs().edit().putString(KEY_QUEUE, remaining.toString()).apply()
-                        mainHandler.post {
-                            updateSyncBadge()
-                            if (tabHistory.visibility == View.VISIBLE) renderLocalHistory()
-                        }
-                        if (manual) showStatus("تمت مزامنة ${done.size} سجل بنجاح!", "ok")
-                    } else if (manual) {
-                        showStatus("لا يوجد إنترنت حالياً — السجلات محفوظة بأمان", "warn")
+                        delay(700L)
                     }
                 }
-            } catch (_: Exception) {
-                if (manual) showStatus("لا يوجد إنترنت حالياً — ستتم المزامنة تلقائياً لاحقاً", "warn")
-            } finally {
-                isSyncing = false
-            }
-        }
-    }
 
-    private fun refreshConfigAsync(manual: Boolean) {
-        executor.execute {
-            try {
-                val req = Request.Builder().url("$WORKER_BASE/api/config").get().build()
-                http.newCall(req).execute().use { res ->
-                    if (res.isSuccessful) {
-                        val txt = res.body?.string() ?: return@execute
-                        val fresh = JSONObject(txt)
-                        if (fresh.has("appName")) {
-                            currentConfig = fresh
-                            prefs().edit().putString(KEY_CONFIG, fresh.toString()).apply()
-                            mainHandler.post { renderConfig() }
-                            if (manual) showStatus("تم تحديث قائمة العروض بنجاح", "ok")
-                        }
-                    }
+                btnStart.isEnabled = true
+                btnStop.visibility = View.GONE
+                recordAndSyncLog(acc.msisdn, offer.name, if (won) "ناجح" else "فاشل")
+                if (won) {
+                    Haptics.success(this@MainActivity)
+                    island.render(IslandMode.SUCCESS, "تم تفعيل 1GB (MGM)", acc.phone07)
+                } else {
+                    Haptics.error(this@MainActivity)
+                    appendLog("انتهت المحاولات — ربما استُنفد حد اليوم.")
+                    island.render(IslandMode.ERROR, "لم تُفعّل مكافأة MGM", "استُنفد حد اليوم أو حاول لاحقاً")
                 }
-            } catch (_: Exception) {}
+            }
+        }
+
+        btnStop.applyTactilePress {
+            mgmJob?.cancel()
+            btnStart.isEnabled = true
+            btnStop.visibility = View.GONE
+            appendLog("تم إيقاف المحرك يدوياً.")
+            island.render(IslandMode.IDLE, currentConfig.appName, "تم إيقاف MGM")
+        }
+
+        dialog.setOnDismissListener { mgmJob?.cancel() }
+        dialog.setContentView(view)
+        dialog.show()
+    }
+
+    private fun showUpdateBottomSheet() {
+        val dialog = BottomSheetDialog(this, R.style.Theme_AsomiBottomSheet)
+        dialog.setCancelable(!currentConfig.forceUpdate)
+        val view = LayoutInflater.from(this).inflate(R.layout.sheet_update, null)
+        view.findViewById<TextView>(R.id.tvUpdateVersionBadge).text =
+            String.format(Locale.US, "v%s -> v%s", BuildConfig.VERSION_NAME, currentConfig.latestVersion)
+        view.findViewById<TextView>(R.id.tvUpdateNotes).text =
+            currentConfig.updateNotes.ifBlank { "إصدار جديد متوفر بتحسينات مهمة. ثبّته مباشرة فوق النسخة الحالية." }
+
+        val btnLater = view.findViewById<View>(R.id.btnLaterUpdate)
+        if (currentConfig.forceUpdate) btnLater.visibility = View.GONE
+        else btnLater.applyTactilePress { dialog.dismiss() }
+
+        view.findViewById<View>(R.id.btnDownloadApk).applyTactilePress {
+            val url = currentConfig.apkUrl
+            if (url.isBlank()) {
+                Toast.makeText(this, "رابط التحديث غير مضبوط في لوحة التحكم", Toast.LENGTH_SHORT).show()
+                return@applyTactilePress
+            }
+            downloadOrOpenApk(url)
+            if (!currentConfig.forceUpdate) dialog.dismiss()
+        }
+        dialog.setContentView(view)
+        dialog.show()
+    }
+
+    private fun downloadOrOpenApk(url: String) {
+        try {
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val req = DownloadManager.Request(Uri.parse(url))
+                .setTitle("تحديث ASOMI Djezzy v${currentConfig.latestVersion}")
+                .setDescription("جاري تحميل التحديث...")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "ASOMI-Djezzy-v${currentConfig.latestVersion}.apk")
+            dm.enqueue(req)
+            Haptics.success(this)
+            Toast.makeText(this, "بدأ تحميل التحديث في شريط الإشعارات", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
         }
     }
 
-    private fun renderLocalHistory() {
-        historyContainer.removeAllViews()
-        val hist = getJsonArray(KEY_HIST)
-        val queue = getJsonArray(KEY_QUEUE)
-        val pendingIds = HashSet<String>()
-        for (i in 0 until queue.length()) pendingIds.add(queue.getJSONObject(i).optString("id"))
-
-        if (hist.length() == 0) {
-            val empty = TextView(this).apply {
-                text = "لا توجد عمليات مسجّلة على هذا الجهاز بعد."
-                setTextColor(Color.parseColor("#A1A1AA"))
-                gravity = Gravity.CENTER
-                setPadding(0, dp(20), 0, dp(20))
-            }
-            historyContainer.addView(empty)
-            return
-        }
-
-        for (i in 0 until hist.length()) {
-            val item = hist.getJSONObject(i)
-            val isPending = pendingIds.contains(item.optString("id"))
-            val status = item.optString("status")
-
-            val box = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#0DFFFFFF"))
-                    setStroke(dp(1), Color.parseColor("#18FFFFFF"))
-                    cornerRadius = dp(14).toFloat()
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8) }
-            }
-
-            val left = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            left.addView(TextView(this).apply {
-                text = item.optString("offer")
-                setTextColor(Color.WHITE)
-                textSize = 13f
-                setTypeface(null, Typeface.BOLD)
-            })
-            left.addView(TextView(this).apply {
-                text = "${item.optString("phone")} • ${item.optString("time")}"
-                setTextColor(Color.parseColor("#A1A1AA"))
-                textSize = 11f
-            })
-
-            val right = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.END
-            }
-            right.addView(TextView(this).apply {
-                text = status
-                setTextColor(Color.parseColor(if (status == "ناجح") "#86EFAC" else "#FCA5A5"))
-                textSize = 12f
-                setTypeface(null, Typeface.BOLD)
-            })
-            right.addView(TextView(this).apply {
-                text = if (isPending) "⏳ بانتظار النت" else "☁️ تمت المزامنة"
-                setTextColor(Color.parseColor(if (isPending) "#FDE68A" else "#94A3B8"))
-                textSize = 10.5f
-            })
-
-            box.addView(left)
-            box.addView(right)
-            historyContainer.addView(box)
-        }
+    private fun setLoading(loading: Boolean, statusText: String = "") {
+        isBusy = loading
+        shimmerContainer.visibility = if (loading) View.VISIBLE else View.GONE
+        if (loading) island.render(IslandMode.LOADING, statusText.ifBlank { "جاري الاتصال بسيرفر جيزي..." })
     }
+
+    private fun isInternetAvailable(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
