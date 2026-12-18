@@ -1,12 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_deep">#07070B</color>
-    <color name="neon_purple">#8B5CF6</color>
-    <color name="neon_pink">#EC4899</color>
-    <color name="neon_cyan">#38BDF8</color>
-    <color name="neon_emerald">#10B981</color>
-    <color name="neon_amber">#F59E0B</color>
-    <color name="text_primary">#F8FAFC</color>
+    <!-- Core Dark Fintech Surfaces -->
+    <color name="bg_deep">#0B1020</color>
+    <color name="bg_surface">#11182C</color>
+    <color name="bg_surface_elevated">#162038</color>
+    <color name="bg_surface_input">#0D1426</color>
+    <color name="bg_nav">#F50E1528</color>
+    <color name="border_subtle">#22304E</color>
+    <color name="border_strong">#31456B</color>
+
+    <!-- Primary & Secondary Telecom Brand Accents -->
+    <color name="accent_cyan">#38BDF8</color>
+    <color name="accent_cyan_pressed">#0EA5E9</color>
+    <color name="accent_indigo">#6366F1</color>
+    <color name="accent_indigo_deep">#4F46E5</color>
+    <color name="on_cyan">#071222</color>
+
+    <!-- Semantic Status Colors -->
+    <color name="status_success">#10B981</color>
+    <color name="status_success_text">#6EE7B7</color>
+    <color name="status_warning">#F59E0B</color>
+    <color name="status_warning_text">#FCD34D</color>
+    <color name="status_error">#EF4444</color>
+    <color name="status_error_text">#FCA5A5</color>
+
+    <!-- Typography Hierarchy (WCAG Contrast Friendly) -->
+    <color name="text_primary">#F1F5F9</color>
     <color name="text_secondary">#94A3B8</color>
     <color name="text_muted">#64748B</color>
     <color name="white">#FFFFFF</color>
