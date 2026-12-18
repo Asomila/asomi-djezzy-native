@@ -11,8 +11,8 @@ android {
         applicationId = "com.asomi.djezzy"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.1.0"
 
         buildConfigField("String", "WORKER_BASE_URL", "\"https://asomi-djezzy.saiflamine777.workers.dev\"")
         buildConfigField("String", "DJEZZY_BASE_URL", "\"https://apim.djezzy.dz/mobile-api\"")
