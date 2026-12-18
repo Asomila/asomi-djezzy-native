@@ -42,7 +42,7 @@ class ShimmerView @JvmOverloads constructor(
     private var translateX = 0f
 
     private val animator = ValueAnimator.ofFloat(-1f, 2f).apply {
-        duration = 1350L
+        duration = 1250L
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
@@ -53,7 +53,16 @@ class ShimmerView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        animator.start()
+        if (visibility == View.VISIBLE && !animator.isRunning) animator.start()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        if (visibility == View.VISIBLE) {
+            if (isAttachedToWindow && !animator.isRunning) animator.start()
+        } else {
+            animator.cancel()
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -66,14 +75,14 @@ class ShimmerView @JvmOverloads constructor(
         if (w > 0 && h > 0) {
             rect.set(0f, 0f, w.toFloat(), h.toFloat())
             gradient = LinearGradient(
-                0f, 0f, w.toFloat(), h.toFloat() * 0.35f,
+                0f, 0f, w.toFloat(), 0f,
                 intArrayOf(
-                    Color.parseColor("#241E223A"),
-                    Color.parseColor("#558B5CF6"),
-                    Color.parseColor("#6638BDF8"),
-                    Color.parseColor("#241E223A")
+                    Color.parseColor("#18243E"),
+                    Color.parseColor("#24365C"),
+                    Color.parseColor("#2E38BDF8"),
+                    Color.parseColor("#18243E")
                 ),
-                floatArrayOf(0f, 0.42f, 0.58f, 1f),
+                floatArrayOf(0f, 0.35f, 0.55f, 1f),
                 Shader.TileMode.CLAMP
             )
             paint.shader = gradient
@@ -85,17 +94,31 @@ class ShimmerView @JvmOverloads constructor(
         val g = gradient ?: return
         shaderMatrix.setTranslate(width * translateX, 0f)
         g.setLocalMatrix(shaderMatrix)
-        canvas.drawRoundRect(rect, height / 2f, height / 2f, paint)
+        val r = dpRadius(height)
+        canvas.drawRoundRect(rect, r, r, paint)
     }
+
+    private fun dpRadius(h: Int): Float = (h / 2f).coerceAtMost(10f * resources.displayMetrics.density)
 }
 
 object Haptics {
+    @Volatile
+    var enabled: Boolean = true
+
     fun tap(view: View) {
+        if (!enabled) return
         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     }
 
-    fun success(context: Context) = vibratePattern(context, longArrayOf(0, 22, 45, 36))
-    fun error(context: Context) = vibratePattern(context, longArrayOf(0, 40, 50, 40, 50, 40))
+    fun success(context: Context) {
+        if (!enabled) return
+        vibratePattern(context, longArrayOf(0, 18, 40, 28))
+    }
+
+    fun error(context: Context) {
+        if (!enabled) return
+        vibratePattern(context, longArrayOf(0, 34, 42, 34))
+    }
 
     @Suppress("DEPRECATION")
     private fun vibratePattern(context: Context, timings: LongArray) {
@@ -122,12 +145,12 @@ fun View.applyTactilePress(onClick: () -> Unit) {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 Haptics.tap(v)
-                v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90)
+                v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(85)
                     .setInterpolator(AccelerateDecelerateInterpolator()).start()
             }
             MotionEvent.ACTION_UP -> {
-                v.animate().scaleX(1f).scaleY(1f).setDuration(180)
-                    .setInterpolator(OvershootInterpolator(2.2f)).start()
+                v.animate().scaleX(1f).scaleY(1f).setDuration(170)
+                    .setInterpolator(OvershootInterpolator(1.6f)).start()
                 if (event.x >= 0f && event.x <= v.width.toFloat() &&
                     event.y >= 0f && event.y <= v.height.toFloat()
                 ) {
@@ -135,7 +158,7 @@ fun View.applyTactilePress(onClick: () -> Unit) {
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
-                v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+                v.animate().scaleX(1f).scaleY(1f).setDuration(130).start()
             }
         }
         true
@@ -157,8 +180,8 @@ class DynamicIslandController(
     private var lastTitle: String = ""
     private var lastBadge: String = ""
 
-    private val pulseAnim: ObjectAnimator = ObjectAnimator.ofFloat(dot, View.ALPHA, 1f, 0.25f, 1f).apply {
-        duration = 1600L
+    private val pulseAnim: ObjectAnimator = ObjectAnimator.ofFloat(dot, View.ALPHA, 1f, 0.35f, 1f).apply {
+        duration = 1800L
         repeatCount = ValueAnimator.INFINITE
         interpolator = AccelerateDecelerateInterpolator()
         start()
@@ -167,7 +190,7 @@ class DynamicIslandController(
     fun render(mode: IslandMode, mainText: String, subText: String = "", badgeText: String = "") {
         val structuralChange = mode != lastMode || mainText != lastTitle || badgeText != lastBadge
         if (structuralChange) {
-            TransitionManager.beginDelayedTransition(host, AutoTransition().setDuration(240L))
+            TransitionManager.beginDelayedTransition(host, AutoTransition().setDuration(200L))
             lastMode = mode
             lastTitle = mainText
             lastBadge = badgeText
@@ -175,44 +198,51 @@ class DynamicIslandController(
         val ctx = pill.context
         when (mode) {
             IslandMode.IDLE -> {
-                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_dynamic_island)
+                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_status_pill_online)
+                title.setTextColor(ContextCompat.getColor(ctx, R.color.status_success_text))
                 dot.visibility = View.VISIBLE
-                dot.background?.mutate()?.setTint(ContextCompat.getColor(ctx, R.color.neon_emerald))
+                dot.background?.mutate()?.setTint(ContextCompat.getColor(ctx, R.color.status_success))
                 progress.visibility = View.GONE
             }
             IslandMode.COUNTDOWN -> {
-                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_dynamic_island)
+                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_badge_indigo)
+                title.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
                 dot.visibility = View.VISIBLE
-                dot.background?.mutate()?.setTint(ContextCompat.getColor(ctx, R.color.neon_purple))
+                dot.background?.mutate()?.setTint(ContextCompat.getColor(ctx, R.color.accent_indigo))
                 progress.visibility = View.GONE
             }
             IslandMode.LOADING -> {
-                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_dynamic_island_sync)
+                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_badge_cyan)
+                title.setTextColor(ContextCompat.getColor(ctx, R.color.accent_cyan))
                 dot.visibility = View.GONE
                 progress.visibility = View.VISIBLE
             }
             IslandMode.SUCCESS -> {
-                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_dynamic_island_success)
+                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_status_pill_online)
+                title.setTextColor(ContextCompat.getColor(ctx, R.color.status_success_text))
                 dot.visibility = View.VISIBLE
-                dot.background?.mutate()?.setTint(ContextCompat.getColor(ctx, R.color.neon_emerald))
+                dot.background?.mutate()?.setTint(ContextCompat.getColor(ctx, R.color.status_success))
                 progress.visibility = View.GONE
             }
             IslandMode.ERROR -> {
-                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_dynamic_island_error)
+                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_status_pill_error)
+                title.setTextColor(ContextCompat.getColor(ctx, R.color.status_error_text))
                 dot.visibility = View.VISIBLE
-                dot.background?.mutate()?.setTint(ContextCompat.getColor(ctx, R.color.neon_pink))
+                dot.background?.mutate()?.setTint(ContextCompat.getColor(ctx, R.color.status_error))
                 progress.visibility = View.GONE
             }
             IslandMode.SYNC_PENDING -> {
-                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_dynamic_island_sync)
+                pill.background = ContextCompat.getDrawable(ctx, R.drawable.bg_status_pill_warn)
+                title.setTextColor(ContextCompat.getColor(ctx, R.color.status_warning_text))
                 dot.visibility = View.VISIBLE
-                dot.background?.mutate()?.setTint(ContextCompat.getColor(ctx, R.color.neon_cyan))
+                dot.background?.mutate()?.setTint(ContextCompat.getColor(ctx, R.color.status_warning))
                 progress.visibility = View.GONE
             }
         }
         title.text = mainText
-        subtitle.visibility = if (subText.isNotBlank()) View.VISIBLE else View.GONE
-        subtitle.text = subText
+        if (subText.isNotBlank()) {
+            subtitle.text = subText
+        }
         badge.visibility = if (badgeText.isNotBlank()) View.VISIBLE else View.GONE
         badge.text = badgeText
     }
