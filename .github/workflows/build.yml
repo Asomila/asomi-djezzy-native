@@ -1,4 +1,4 @@
-name: Build ASOMI Djezzy Native APK v2
+name: Build ASOMI Djezzy Native APK v2.1
 
 on:
   push:
