@@ -19,6 +19,9 @@ class StorageManager(context: Context) {
         private const val KEY_CONFIG = "cached_config_json"
         private const val KEY_PENDING_LOGS = "pending_logs"
         private const val KEY_COOLDOWNS = "cooldowns_json"
+        private const val KEY_HAPTICS_ENABLED = "pref_haptics_enabled"
+        private const val KEY_AUTO_BALANCE = "pref_auto_balance"
+        private const val KEY_CONFIG_UPDATED_AT = "config_updated_at"
     }
 
     fun nowDZ(): String {
@@ -107,7 +110,15 @@ class StorageManager(context: Context) {
     }
 
     fun saveConfigJson(jsonString: String) {
-        prefs.edit().putString(KEY_CONFIG, jsonString).apply()
+        prefs.edit()
+            .putString(KEY_CONFIG, jsonString)
+            .putString(KEY_CONFIG_UPDATED_AT, nowDZ())
+            .apply()
+    }
+
+    fun getLastConfigUpdatedLabel(): String {
+        val raw = prefs.getString(KEY_CONFIG_UPDATED_AT, "") ?: ""
+        return if (raw.isNotBlank()) "آخر تحديث: $raw" else "محفوظ محلياً"
     }
 
     fun loadConfig(): AppConfig {
@@ -230,5 +241,17 @@ class StorageManager(context: Context) {
         return try {
             JSONObject(prefs.getString(KEY_COOLDOWNS, "{}") ?: "{}").optLong(phone07, 0L)
         } catch (_: Exception) { 0L }
+    }
+
+    fun isHapticsEnabled(): Boolean = prefs.getBoolean(KEY_HAPTICS_ENABLED, true)
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_HAPTICS_ENABLED, enabled).apply()
+    }
+
+    fun isAutoBalanceEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_BALANCE, true)
+
+    fun setAutoBalanceEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_BALANCE, enabled).apply()
     }
 }
