@@ -1,92 +1,130 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen"
+    android:background="@drawable/bg_aurora_root"
     android:layoutDirection="rtl">
 
-    <ScrollView
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:paddingStart="16dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="96dp">
+        android:orientation="vertical">
 
-        <LinearLayout
+        <FrameLayout
+            android:id="@+id/islandHost"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
+            android:paddingStart="16dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="8dp">
 
-            <!-- Dynamic Island -->
             <LinearLayout
-                android:id="@+id/islandBox"
+                android:id="@+id/dynamicIsland"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:background="@drawable/bg_island"
+                android:layout_gravity="center_horizontal"
+                android:background="@drawable/bg_dynamic_island"
+                android:elevation="12dp"
                 android:gravity="center_vertical"
-                android:minWidth="230dp"
+                android:minWidth="210dp"
                 android:orientation="horizontal"
                 android:paddingStart="16dp"
-                android:paddingTop="9dp"
+                android:paddingTop="10dp"
                 android:paddingEnd="16dp"
-                android:paddingBottom="9dp">
+                android:paddingBottom="10dp">
 
                 <View
                     android:id="@+id/islandDot"
-                    android:layout_width="9dp"
-                    android:layout_height="9dp"
-                    android:layout_marginEnd="10dp" />
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:background="@drawable/bg_status_dot" />
 
-                <TextView
-                    android:id="@+id/islandText"
+                <ProgressBar
+                    android:id="@+id/islandProgress"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_marginEnd="8dp"
+                    android:indeterminateTint="@color/neon_cyan"
+                    android:visibility="gone" />
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="ASOMI • اتصال مباشر DZ"
-                    android:textColor="#F4F4F5"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:layout_marginStart="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/islandTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/cairo_bold"
+                        android:text="ASOMI Djezzy"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/islandSubtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/cairo_regular"
+                        android:text="متصل مباشرة بشبكة جيزي"
+                        android:textColor="@color/neon_cyan"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
+                </LinearLayout>
 
                 <TextView
-                    android:id="@+id/syncBadge"
+                    android:id="@+id/islandBadge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_badge_pill"
+                    android:fontFamily="@font/cairo_bold"
                     android:paddingStart="8dp"
                     android:paddingTop="2dp"
                     android:paddingEnd="8dp"
                     android:paddingBottom="2dp"
-                    android:textColor="#FDE68A"
+                    android:text="0"
+                    android:textColor="@color/neon_cyan"
                     android:textSize="11sp"
-                    android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
+        </FrameLayout>
 
-            <!-- تبويب العروض -->
+        <ScrollView
+            android:id="@+id/mainScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:overScrollMode="never"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="24dp">
+
             <LinearLayout
-                android:id="@+id/tabHome"
+                android:id="@+id/contentColumn"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_glass"
-                android:orientation="vertical"
-                android:padding="20dp">
+                android:orientation="vertical">
 
-                <!-- Header -->
                 <LinearLayout
+                    android:id="@+id/updateBanner"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="14dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_update_banner"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <View
-                        android:layout_width="46dp"
-                        android:layout_height="46dp"
-                        android:layout_marginEnd="12dp"
-                        android:background="@drawable/bg_orb" />
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="10dp"
+                    android:visibility="gone">
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -95,187 +133,566 @@
                         android:orientation="vertical">
 
                         <TextView
-                            android:id="@+id/txtAppName"
+                            android:id="@+id/tvUpdateTitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="ASOMI Djezzy"
-                            android:textColor="#FFFFFF"
-                            android:textSize="20sp"
-                            android:textStyle="bold" />
+                            android:fontFamily="@font/cairo_bold"
+                            android:text="تحديث جديد متوفر"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp" />
 
                         <TextView
+                            android:id="@+id/tvUpdateSubtitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="تطبيق أصلي مباشر • بدون بروكسي"
-                            android:textColor="#A1A1AA"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- Announcement -->
-                <TextView
-                    android:id="@+id/txtAnnouncement"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="14dp"
-                    android:background="@drawable/bg_ann"
-                    android:gravity="center"
-                    android:padding="11dp"
-                    android:textColor="#EDE9FE"
-                    android:textSize="12sp"
-                    android:visibility="gone" />
-
-                <!-- Maintenance -->
-                <TextView
-                    android:id="@+id/txtMaintenance"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:padding="14dp"
-                    android:text="التطبيق في وضع الصيانة مؤقتاً، عد لاحقاً."
-                    android:textColor="#FECACA"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-
-                <!-- Step 1: Phone -->
-                <LinearLayout
-                    android:id="@+id/stepPhone"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <EditText
-                        android:id="@+id/edtPhone"
-                        android:layout_width="match_parent"
-                        android:layout_height="52dp"
-                        android:layout_marginBottom="12dp"
-                        android:background="@drawable/bg_input"
-                        android:gravity="center"
-                        android:hint="07XXXXXXXX"
-                        android:inputType="phone"
-                        android:maxLength="10"
-                        android:textColor="#FFFFFF"
-                        android:textColorHint="#71717A"
-                        android:textSize="18sp"
-                        android:textStyle="bold" />
-
-                    <LinearLayout
-                        android:id="@+id/btnSendOtp"
-                        android:layout_width="match_parent"
-                        android:layout_height="54dp"
-                        android:background="@drawable/bg_hero_btn"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:paddingStart="18dp"
-                        android:paddingEnd="14dp">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="إرسال رمز التحقق (OTP)"
-                            android:textColor="#FFFFFF"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="34dp"
-                            android:layout_height="34dp"
-                            android:gravity="center"
-                            android:text="←"
-                            android:textColor="#FFFFFF"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- Step 2: OTP -->
-                <LinearLayout
-                    android:id="@+id/stepOtp"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-
-                    <EditText
-                        android:id="@+id/edtOtp"
-                        android:layout_width="match_parent"
-                        android:layout_height="52dp"
-                        android:layout_marginBottom="12dp"
-                        android:background="@drawable/bg_input"
-                        android:gravity="center"
-                        android:hint="رمز SMS (6 أرقام)"
-                        android:inputType="number"
-                        android:maxLength="6"
-                        android:textColor="#FFFFFF"
-                        android:textColorHint="#71717A"
-                        android:textSize="18sp"
-                        android:textStyle="bold" />
-
-                    <LinearLayout
-                        android:id="@+id/btnVerifyOtp"
-                        android:layout_width="match_parent"
-                        android:layout_height="54dp"
-                        android:layout_marginBottom="10dp"
-                        android:background="@drawable/bg_hero_btn"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:paddingStart="18dp"
-                        android:paddingEnd="14dp">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="تأكيد وتسجيل الدخول"
-                            android:textColor="#FFFFFF"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="34dp"
-                            android:layout_height="34dp"
-                            android:gravity="center"
-                            android:text="✓"
-                            android:textColor="#FFFFFF"
-                            android:textSize="18sp"
-                            android:textStyle="bold" />
+                            android:text="اضغط للترقية بدون حذف بياناتك"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp" />
                     </LinearLayout>
 
                     <TextView
-                        android:id="@+id/btnChangePhone"
-                        android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:background="@drawable/bg_soft_btn"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:text="تغيير الرقم"
-                        android:textColor="#E4E4E7"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
+                        android:id="@+id/btnOpenUpdate"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_pill_3d_cyan"
+                        android:fontFamily="@font/cairo_bold"
+                        android:paddingStart="14dp"
+                        android:paddingTop="7dp"
+                        android:paddingEnd="14dp"
+                        android:paddingBottom="7dp"
+                        android:text="تحديث"
+                        android:textColor="@color/white"
+                        android:textSize="12sp" />
                 </LinearLayout>
 
-                <!-- Step 3: Main Offers Menu -->
+                <TextView
+                    android:id="@+id/tvAnnouncement"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_announcement_banner"
+                    android:fontFamily="@font/cairo_bold"
+                    android:paddingStart="14dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="10dp"
+                    android:textColor="#FDE68A"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+
                 <LinearLayout
-                    android:id="@+id/stepMenu"
+                    android:id="@+id/shimmerContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/bg_glass_card"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <com.asomi.djezzy.ShimmerView
+                        android:layout_width="160dp"
+                        android:layout_height="16dp"
+                        android:layout_marginBottom="10dp" />
+
+                    <com.asomi.djezzy.ShimmerView
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginBottom="10dp" />
+
+                    <com.asomi.djezzy.ShimmerView
+                        android:layout_width="220dp"
+                        android:layout_height="14dp" />
+                </LinearLayout>
+
+                <!-- AUTH CONTAINER -->
+                <LinearLayout
+                    android:id="@+id/authContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_glass_card"
+                    android:orientation="vertical"
+                    android:padding="22dp"
+                    android:visibility="visible">
+
+                    <TextView
+                        android:id="@+id/tvAuthBrand"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/cairo_extrabold"
+                        android:text="ASOMI Djezzy"
+                        android:textColor="@color/text_primary"
+                        android:textSize="24sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="20dp"
+                        android:text="تفعيل عروض جيزي مباشرة من شريحتك حتى بدون رصيد إنترنت"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:id="@+id/authSavedAccountsWrap"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="16dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="8dp"
+                            android:fontFamily="@font/cairo_bold"
+                            android:text="العودة لحساب محفوظ:"
+                            android:textColor="@color/neon_cyan"
+                            android:textSize="12sp" />
+
+                        <HorizontalScrollView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:scrollbars="none">
+
+                            <LinearLayout
+                                android:id="@+id/authSavedChipsRow"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal" />
+                        </HorizontalScrollView>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/stepPhoneBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="8dp"
+                            android:fontFamily="@font/cairo_bold"
+                            android:text="رقم شريحة جيزي (07XXXXXXXX)"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp" />
+
+                        <EditText
+                            android:id="@+id/etPhone"
+                            android:layout_width="match_parent"
+                            android:layout_height="54dp"
+                            android:background="@drawable/bg_input_glass"
+                            android:fontFamily="@font/cairo_bold"
+                            android:gravity="center"
+                            android:hint="0770123456"
+                            android:inputType="phone"
+                            android:maxLength="10"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp"
+                            android:textColor="@color/text_primary"
+                            android:textColorHint="@color/text_muted"
+                            android:textDirection="ltr"
+                            android:textSize="18sp" />
+
+                        <TextView
+                            android:id="@+id/btnSendOtp"
+                            android:layout_width="match_parent"
+                            android:layout_height="54dp"
+                            android:layout_marginTop="16dp"
+                            android:background="@drawable/bg_pill_3d_primary"
+                            android:fontFamily="@font/cairo_extrabold"
+                            android:gravity="center"
+                            android:text="إرسال رمز التحقق OTP"
+                            android:textColor="@color/white"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/stepOtpBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/tvOtpTarget"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="8dp"
+                            android:fontFamily="@font/cairo_bold"
+                            android:text="أدخل الرمز المرسل إلى 07XXXXXXXX"
+                            android:textColor="@color/neon_cyan"
+                            android:textSize="13sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/etOtp"
+                                android:layout_width="0dp"
+                                android:layout_height="54dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_input_glass"
+                                android:fontFamily="@font/cairo_extrabold"
+                                android:gravity="center"
+                                android:hint="••••••"
+                                android:inputType="number"
+                                android:maxLength="6"
+                                android:paddingStart="16dp"
+                                android:paddingEnd="16dp"
+                                android:textColor="@color/text_primary"
+                                android:textColorHint="@color/text_muted"
+                                android:textDirection="ltr"
+                                android:textSize="20sp" />
+
+                            <TextView
+                                android:id="@+id/btnPasteOtp"
+                                android:layout_width="wrap_content"
+                                android:layout_height="50dp"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/bg_pill_3d_dark"
+                                android:fontFamily="@font/cairo_bold"
+                                android:gravity="center"
+                                android:paddingStart="16dp"
+                                android:paddingEnd="16dp"
+                                android:text="لصق"
+                                android:textColor="@color/neon_cyan"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/btnVerifyOtp"
+                            android:layout_width="match_parent"
+                            android:layout_height="54dp"
+                            android:layout_marginTop="16dp"
+                            android:background="@drawable/bg_pill_3d_primary"
+                            android:fontFamily="@font/cairo_extrabold"
+                            android:gravity="center"
+                            android:text="تأكيد الدخول وحفظ الرقم"
+                            android:textColor="@color/white"
+                            android:textSize="15sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/btnResendOtp"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_pill_3d_dark"
+                                android:fontFamily="@font/cairo_bold"
+                                android:gravity="center"
+                                android:text="إعادة الإرسال (60s)"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/btnChangePhone"
+                                android:layout_width="wrap_content"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/bg_pill_3d_dark"
+                                android:fontFamily="@font/cairo_bold"
+                                android:gravity="center"
+                                android:paddingStart="14dp"
+                                android:paddingEnd="14dp"
+                                android:text="تغيير الرقم"
+                                android:textColor="@color/neon_pink"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- DASHBOARD CONTAINER -->
+                <LinearLayout
+                    android:id="@+id/dashboardContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:visibility="gone">
 
-                    <!-- Balance Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <HorizontalScrollView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:scrollbars="none">
+
+                            <LinearLayout
+                                android:id="@+id/accountsSwitcherRow"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal" />
+                        </HorizontalScrollView>
+
+                        <TextView
+                            android:id="@+id/btnManageAccounts"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_pill_3d_dark"
+                            android:fontFamily="@font/cairo_bold"
+                            android:gravity="center"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="الحسابات"
+                            android:textColor="@color/neon_purple"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_bal_card"
+                        android:background="@drawable/bg_glass_card"
+                        android:orientation="vertical"
+                        android:padding="18dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="الرقم النشط حالياً"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="11sp" />
+
+                                <TextView
+                                    android:id="@+id/tvActivePhone"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/cairo_extrabold"
+                                    android:text="07XXXXXXXX"
+                                    android:textColor="@color/text_primary"
+                                    android:textDirection="ltr"
+                                    android:textSize="20sp" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/btnRefreshBalance"
+                                android:layout_width="wrap_content"
+                                android:layout_height="40dp"
+                                android:background="@drawable/bg_pill_3d_dark"
+                                android:fontFamily="@font/cairo_bold"
+                                android:gravity="center"
+                                android:paddingStart="14dp"
+                                android:paddingEnd="14dp"
+                                android:text="فحص الرصيد"
+                                android:textColor="@color/neon_cyan"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginTop="12dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="#1FFFFFFF" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="الرصيد الأساسي"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="11sp" />
+
+                                <TextView
+                                    android:id="@+id/tvBalanceValue"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/cairo_extrabold"
+                                    android:text="-- DA"
+                                    android:textColor="@color/neon_emerald"
+                                    android:textDirection="ltr"
+                                    android:textSize="16sp" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="الصلاحية المتبقية"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="11sp" />
+
+                                <TextView
+                                    android:id="@+id/tvDataValidity"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/cairo_bold"
+                                    android:text="اضغط فحص الرصيد"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="13sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/heroOfferCard"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="16dp"
+                        android:background="@drawable/bg_glass_card_hero"
+                        android:orientation="vertical"
+                        android:padding="20dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_badge_pill"
+                                android:fontFamily="@font/cairo_bold"
+                                android:paddingStart="10dp"
+                                android:paddingTop="3dp"
+                                android:paddingEnd="10dp"
+                                android:paddingBottom="3dp"
+                                android:text="العرض الرئيسي"
+                                android:textColor="@color/neon_cyan"
+                                android:textSize="11sp" />
+
+                            <View
+                                android:layout_width="0dp"
+                                android:layout_height="1dp"
+                                android:layout_weight="1" />
+
+                            <TextView
+                                android:id="@+id/tvHeroCountdown"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/cairo_bold"
+                                android:text="جاهز للتفعيل"
+                                android:textColor="@color/neon_emerald"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvHeroTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:fontFamily="@font/cairo_extrabold"
+                            android:text="🔥 عرض اليوم الخاص (60GB)"
+                            android:textColor="@color/text_primary"
+                            android:textSize="20sp" />
+
+                        <TextView
+                            android:id="@+id/tvHeroDesc"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="تفعيل مباشر عبر Walk Reward مع بديل تلقائي"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/btnActivateMain"
+                            android:layout_width="match_parent"
+                            android:layout_height="54dp"
+                            android:layout_marginTop="16dp"
+                            android:background="@drawable/bg_pill_3d_primary"
+                            android:fontFamily="@font/cairo_extrabold"
+                            android:gravity="center"
+                            android:text="تفعيل العرض الرئيسي الآن ⚡"
+                            android:textColor="@color/white"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="@font/cairo_extrabold"
+                            android:text="باقي عروض جيزي ومحرك MGM"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/btnRefreshConfig"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:background="@drawable/bg_pill_3d_dark"
+                            android:fontFamily="@font/cairo_bold"
+                            android:gravity="center"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="تحديث القائمة"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/offersListContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:background="@drawable/bg_glass_card"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="14dp">
+                        android:paddingStart="16dp"
+                        android:paddingTop="12dp"
+                        android:paddingEnd="16dp"
+                        android:paddingBottom="12dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -284,220 +701,87 @@
                             android:orientation="vertical">
 
                             <TextView
+                                android:id="@+id/tvSyncStatus"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="الرصيد الحالي"
-                                android:textColor="#A1A1AA"
-                                android:textSize="11sp" />
+                                android:fontFamily="@font/cairo_bold"
+                                android:text="السجلات المعلقة: 0 (مزامنة تلقائية)"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp" />
 
                             <TextView
-                                android:id="@+id/txtBalance"
+                                android:id="@+id/tvVersionFooter"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="-- DA"
-                                android:textColor="#FFFFFF"
-                                android:textSize="20sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/txtDue"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="اضغط فحص للتحديث"
-                                android:textColor="#A1A1AA"
-                                android:textSize="11sp" />
+                                android:text="ASOMI Djezzy v2.0.0 • @MN_SM"
+                                android:textColor="@color/text_muted"
+                                android:textSize="10sp" />
                         </LinearLayout>
 
                         <TextView
-                            android:id="@+id/btnCheckBalance"
+                            android:id="@+id/btnForceSync"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/bg_pill_btn"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:paddingStart="14dp"
-                            android:paddingTop="8dp"
-                            android:paddingEnd="14dp"
-                            android:paddingBottom="8dp"
-                            android:text="💰 فحص الرصيد"
-                            android:textColor="#BAE6FD"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <!-- Main Offer Hero Button -->
-                    <LinearLayout
-                        android:id="@+id/btnMainOffer"
-                        android:layout_width="match_parent"
-                        android:layout_height="58dp"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_hero_btn"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:paddingStart="18dp"
-                        android:paddingEnd="14dp">
-
-                        <TextView
-                            android:id="@+id/txtMainOffer"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="🔥 عرض اليوم الخاص (60GB)"
-                            android:textColor="#FFFFFF"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="36dp"
                             android:layout_height="36dp"
+                            android:background="@drawable/bg_pill_3d_dark"
+                            android:fontFamily="@font/cairo_bold"
                             android:gravity="center"
-                            android:text="⚡"
-                            android:textColor="#FFFFFF"
-                            android:textSize="18sp" />
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="مزامنة"
+                            android:textColor="@color/neon_cyan"
+                            android:textSize="11sp" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/txtOffersHeader"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
-                        android:text="باقي عروض جيزي المتوفرة"
-                        android:textColor="#A1A1AA"
-                        android:textSize="12sp" />
-
-                    <!-- Dynamic Offers Container -->
-                    <LinearLayout
-                        android:id="@+id/offersContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical" />
-
-                    <TextView
-                        android:id="@+id/btnLogout"
-                        android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:layout_marginTop="14dp"
-                        android:background="@drawable/bg_soft_btn"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:text="🚪 تسجيل خروج / تغيير الرقم"
-                        android:textColor="#FCA5A5"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
                 </LinearLayout>
-
-                <!-- Status Banner -->
-                <TextView
-                    android:id="@+id/txtStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:gravity="center"
-                    android:padding="12dp"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
             </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
 
-            <!-- تبويب السجل والمزامنة -->
-            <LinearLayout
-                android:id="@+id/tabHistory"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_glass"
-                android:orientation="vertical"
-                android:padding="20dp"
-                android:visibility="gone">
+    <LinearLayout
+        android:id="@+id/maintenanceOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#F207070B"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp"
+        android:visibility="gone">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="سجل التفعيلات والمزامنة"
-                    android:textColor="#FFFFFF"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:text="يُحفظ تلقائياً بدون إنترنت ويُرسل للإدارة فور عودة الاتصال"
-                    android:textColor="#A1A1AA"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/btnManualSync"
-                    android:layout_width="match_parent"
-                    android:layout_height="46dp"
-                    android:layout_marginBottom="12dp"
-                    android:background="@drawable/bg_soft_btn"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="🔄 مزامنة السجلات المعلّقة وتحديث العروض"
-                    android:textColor="#E9D5FF"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:id="@+id/historyContainer"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-            </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_glass_card_hero"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="24dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="ASOMI © 2026 • Native Direct DZ Engine"
-                android:textColor="#71717A"
-                android:textSize="11sp" />
+                android:fontFamily="@font/cairo_extrabold"
+                android:text="التطبيق في وضع الصيانة"
+                android:textColor="@color/neon_pink"
+                android:textSize="20sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="نقوم حالياً بتحديث العروض والخوادم، يرجى المحاولة بعد قليل."
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btnRetryMaintenance"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_pill_3d_cyan"
+                android:fontFamily="@font/cairo_bold"
+                android:gravity="center"
+                android:text="إعادة الفحص"
+                android:textColor="@color/white"
+                android:textSize="14sp" />
         </LinearLayout>
-    </ScrollView>
-
-    <!-- Floating Bottom Glass Dock -->
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/bg_dock"
-        android:orientation="horizontal"
-        android:padding="6dp">
-
-        <TextView
-            android:id="@+id/navHome"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_dock_active"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingStart="18dp"
-            android:paddingTop="9dp"
-            android:paddingEnd="18dp"
-            android:paddingBottom="9dp"
-            android:text="⚡ العروض"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/navHistory"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingStart="18dp"
-            android:paddingTop="9dp"
-            android:paddingEnd="18dp"
-            android:paddingBottom="9dp"
-            android:text="📜 السجل"
-            android:textColor="#A1A1AA"
-            android:textSize="13sp"
-            android:textStyle="bold" />
     </LinearLayout>
 </FrameLayout>
