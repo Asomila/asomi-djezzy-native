@@ -18,6 +18,14 @@ data class OfferItem(
     val type: String
 )
 
+data class OfferDisplayMeta(
+    val cleanTitle: String,
+    val dataVolume: String,
+    val priceLabel: String,
+    val validityLabel: String,
+    val isFree: Boolean
+)
+
 data class AppConfig(
     val appName: String = "ASOMI Djezzy",
     val offerTitle: String = "🔥 عرض اليوم الخاص (60GB)",
