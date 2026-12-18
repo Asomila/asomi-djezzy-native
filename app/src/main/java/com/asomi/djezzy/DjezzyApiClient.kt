@@ -137,7 +137,7 @@ class DjezzyApiClient {
                     val balRaw = data?.optString("mainBalance", "0") ?: "0"
                     val bal = balRaw.toDoubleOrNull() ?: (data?.optDouble("mainBalance", 0.0) ?: 0.0)
                     val due = data?.optInt("due", 0) ?: 0
-                    BalanceInfo(true, String.format(Locale.US, "%.2f DA", bal), "الصلاحية المتبقية: $due يوم", body)
+                    BalanceInfo(true, String.format(Locale.US, "%.2f DA", bal), "متبقٍ $due يوم", body)
                 } else {
                     BalanceInfo(false, "-- DA", "انتهت الجلسة أو تعذّر الجلب (HTTP ${res.code})", body)
                 }
